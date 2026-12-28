@@ -5,8 +5,8 @@ import {
 } from './types.ts';
 import {
   ACC, AIR_ACC, AIR_FRICTION, BRIDGE_CD, BRIDGE_CHARGES, BRIDGE_LIFE, BRIDGE_W, CHARGE_CD, CHARGE_SPEED, CHARGE_TICKS,
-  CUT_GRAV, FALL_GRAV, FRICTION, GRAV, JUMP, MAX_FALL, PLAYER_H, PLAYER_HW, RUN,
-  moveBody, moverPos, overlap, r2, tileAt, type Plat,
+  CUT_GRAV, FALL_GRAV, FLY, FRICTION, GRAV, JUMP, MAX_FALL, PLAYER_H, PLAYER_HW, RUN,
+  moveBody, moverPos, overlap, r2, tileAt, type MoveResult, type Plat,
 } from './physics.ts';
 import { stepBoss, bossDefend, bossTouch, isBoss } from './boss.ts';
 
@@ -34,7 +34,7 @@ export function clone<T>(v: T): T {
 
 const newPlayer = (x: number, y: number): Player => ({
   x, y, vx: 0, vy: 0, f: 1, g: 1, hp: MAX_HP, inv: 0, coy: 0, jb: 0, pb: 0, atk: 0, acd: 0, sp: 0, scd: 0, sc: BRIDGE_CHARGES,
-  ride: '', drop: 0, dead: 0, sh: 0, fea: 0, dj: 0, egg: 0, emo: 0, hurt: 0, sx: x, sy: y, coins: 0, ko: 0, bo: 0,
+  ride: '', drop: 0, dead: 0, sh: 0, fea: 0, dj: 0, egg: 0, emo: 0, hurt: 0, sx: x, sy: y, coins: 0, ko: 0, bo: 0, fly: 0, god: 0, out: 0,
 });
 
 export class World {
@@ -80,6 +80,10 @@ export class World {
     return ((a ^ (a >>> 14)) >>> 0) / 4294967296;
   }
   on(ch: string) { return (this.s.sig[ch] ?? -1) >= this.s.t; }
+  /** True when this hero's partner is sitting out, so one player must be able to do both jobs. */
+  solo(h: Hero) { return !!this.s.p[other(h)].out; }
+  /** Every hero who is taking part. */
+  private both(f: (h: Hero) => boolean) { return HEROES.every((h) => this.s.p[h].out || f(h)); }
   alive(h: Hero) { return this.s.p[h].dead === 0; }
   nearest(x: number, y: number): Player | null {
     let best: Player | null = null, bd = Infinity;
@@ -161,6 +165,7 @@ export class World {
   private stepPlayer(h: Hero, mask: number) {
     const { s, level: l } = this;
     const p = s.p[h];
+    if (p.out) return;
     const pressed = mask & ~p.pb;
     p.pb = mask;
     if (p.dead > 0) {
@@ -212,6 +217,7 @@ export class World {
 
     // horizontal
     if (charging) { p.vx = p.f * CHARGE_SPEED; p.vy = 0; }
+    else if (p.fly) { p.vx = dir * FLY; p.vy = ((mask & BTN.D ? 1 : 0) - (mask & BTN.J ? 1 : 0)) * FLY; }
     else {
       const a = p.g ? ACC : AIR_ACC;
       if (dir) p.vx += Math.max(-a * (Math.sign(p.vx) !== dir ? 1.7 : 1), Math.min(a * (Math.sign(p.vx) !== dir ? 1.7 : 1), dir * speed - p.vx));
@@ -221,12 +227,12 @@ export class World {
 
     // jump
     if (pressed & BTN.J && !stun) p.jb = 8;
-    if (p.jb > 0 && !charging && !s.m.done) {
+    if (p.jb > 0 && !charging && !p.fly && !s.m.done) {
       if (mask & BTN.D && p.g && this.onOneway(p)) { p.drop = 10; p.jb = 0; p.ride = ''; p.g = 0; p.coy = 0; p.y += 1; }
       else if (p.coy > 0) { p.vy = -JUMP; p.jb = 0; p.coy = 0; p.g = 0; p.ride = ''; p.bo = 0; this.ev('jump', p.x, p.y, 'jump' + h, 0, h); }
       else if (pressed & BTN.J && p.fea > 0 && !p.dj) { p.vy = -JUMP * 0.92; p.dj = 1; p.jb = 0; p.bo = 0; this.ev('djump', p.x, p.y, 'djump' + h, 0, h); }
     }
-    if (!charging) {
+    if (!charging && !p.fly) {
       const cut = p.vy < -4 && !(mask & BTN.J) && !p.bo;
       p.vy += p.vy < 0 ? (cut ? CUT_GRAV : GRAV) : FALL_GRAV;
       const cap = p.fea > 0 && mask & BTN.J ? 3 : MAX_FALL;
@@ -234,7 +240,7 @@ export class World {
     }
 
     const wasG = p.g, fallV = p.vy;
-    const res = moveBody(l, p, PLAYER_HW, PLAYER_H, this.solids, this.plats, p.drop > 0);
+    const res = p.fly ? this.glide(p) : moveBody(l, p, PLAYER_HW, PLAYER_H, this.solids, this.plats, p.drop > 0);
     p.g = res.ground ? 1 : 0;
     p.ride = res.ground ? res.plat : '';
     if (res.ground) {
@@ -261,17 +267,53 @@ export class World {
     }
 
     // springs
-    for (const sp of l.springs) if (p.vy >= 0 && Math.abs(p.x - sp.x) < 30 && p.y >= sp.y - 22 && p.y <= sp.y + 4) {
+    if (!p.fly) for (const sp of l.springs) if (p.vy >= 0 && Math.abs(p.x - sp.x) < 30 && p.y >= sp.y - 22 && p.y <= sp.y + 4) {
       p.vy = -sp.v; p.g = 0; p.ride = ''; p.coy = 0; p.bo = 1; p.sc = BRIDGE_CHARGES; p.dj = 0; s.th[sp.id] = s.t; this.ev('spring', sp.x, sp.y, sp.id, 0, h);
     }
     // spikes
     const tx0 = Math.floor((p.x - PLAYER_HW + 4) / TILE), tx1 = Math.floor((p.x + PLAYER_HW - 4) / TILE), ty = Math.floor((p.y - 1) / TILE);
-    if ((p.y - 1) % TILE > 22) for (let tx = tx0; tx <= tx1; tx++) if (tileAt(l, tx, ty) === T_SPIKE) { if (this.hurt(h, p.f * -1)) p.vy = -10; break; }
+    if (!p.fly && (p.y - 1) % TILE > 22) for (let tx = tx0; tx <= tx1; tx++) if (tileAt(l, tx, ty) === T_SPIKE) { if (this.hurt(h, p.f * -1)) p.vy = -10; break; }
     // falling into water or out of the world
-    if (p.y > l.liquid + 46 && !(s.m.ooze > 0 && l.ooze)) this.splash(h);
+    if (!p.fly && p.y > l.liquid + 46 && !(s.m.ooze > 0 && l.ooze)) this.splash(h);
     if (pressed & BTN.E && p.emo === 0) { p.emo = 80; this.ev('emote', p.x, p.y - 70, 'emote' + h, 0, h); }
 
     p.x = r2(p.x); p.y = r2(p.y); p.vx = r2(p.vx); p.vy = r2(p.vy);
+  }
+
+  /** Admin flight: passes through walls, so no two-player puzzle can block someone playing alone. */
+  private glide(p: Player): MoveResult {
+    const l = this.level, a = this.arena();
+    p.x = Math.max(a ? a.x0 + PLAYER_HW : PLAYER_HW, Math.min(a ? a.x1 - PLAYER_HW : l.w * TILE - PLAYER_HW, p.x + p.vx));
+    p.y = Math.max(PLAYER_H, Math.min(a ? a.floor : Math.min(l.liquid, l.h * TILE), p.y + p.vy));
+    p.sc = BRIDGE_CHARGES; p.coy = 0; p.dj = 0; p.bo = 0; p.jb = 0;
+    return { ground: false, wall: 0, ceil: false, plat: '', oneway: false };
+  }
+
+  private free(x: number, y: number) {
+    const box = { x: x - PLAYER_HW, y: y - PLAYER_H, w: PLAYER_HW * 2, h: PLAYER_H };
+    if (y < PLAYER_H || y > Math.min(this.level.liquid, this.level.h * TILE) || box.x < 0 || box.x + box.w > this.level.w * TILE) return false;
+    for (let ty = Math.floor(box.y / TILE); ty <= Math.floor((y - 1) / TILE); ty++) for (let tx = Math.floor(box.x / TILE); tx <= Math.floor((box.x + box.w - 1) / TILE); tx++) if (tileAt(this.level, tx, ty) === T_SOLID) return false;
+    return !this.solids.some((r) => overlap(box, r));
+  }
+
+  /** Changes a hero's admin powers. Called by the server only; clients learn of it through the state. */
+  power(h: Hero, v: { fly: boolean; god: boolean; out: boolean }) {
+    const p = this.s.p[h], q = this.s.p[other(h)];
+    if (v.out) { Object.assign(p, { out: 1, dead: 1, fly: 0, god: 0, vx: 0, vy: 0, ride: '', pb: 0 }); return; }
+    if (p.out) Object.assign(p, newPlayer(q.sx, q.sy), { coins: p.coins, ko: p.ko, inv: 150 });
+    p.god = v.god ? 1 : 0;
+    if (v.god && !p.dead) p.hp = MAX_HP;
+    if (p.fly && !v.fly) {
+      // Landing inside a wall would trap them, so step out to the nearest open space.
+      this.rebuild();
+      find: for (let r = 0; r < 60; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !this.free(p.x + dx * 16, p.y + dy * 16)) continue;
+        p.x += dx * 16; p.y += dy * 16; break find;
+      }
+      p.vx = 0; p.vy = 0;
+    }
+    if (v.fly && !p.fly) { p.g = 0; p.ride = ''; p.vy = 0; }
+    p.fly = v.fly ? 1 : 0;
   }
 
   private onOneway(p: Player) {
@@ -305,10 +347,10 @@ export class World {
     const e = s.e[id];
     if (!e) return;
     const top = e.y - ENEMY[e.k].h / 2;
-    if (e.k === 'wisp' && (src === 'oar' || src === 'charge')) { e.fl = 12; this.ev('whiff', e.x, top, id); return; }
+    if (e.k === 'wisp' && !this.solo(who) && (src === 'oar' || src === 'charge')) { e.fl = 12; this.ev('whiff', e.x, top, id); return; }
     if (isBoss(e.k)) {
-      if (!bossDefend(this, id, e, src)) return;
-    } else if (e.arm > 0) {
+      if (!bossDefend(this, id, e, src, this.solo(who))) return;
+    } else if (e.arm > 0 && !this.solo(who)) {
       if (src === 'charge' || src === 'egg' || src === 'reflect') e.arm = 0;
       else if (src === 'oar') e.arm--;
       else { if (src !== 'spark') e.fl = 12; this.ev('clink', e.x, top, id); return; }
@@ -332,7 +374,7 @@ export class World {
   /** Damages a player by one heart. Returns whether it landed. */
   hurt(h: Hero, dir: number): boolean {
     const p = this.s.p[h];
-    if (p.inv > 0 || p.egg > 0 || p.dead || this.s.m.done || (h === 'cian' && p.sp > 0)) return false;
+    if (p.god || p.inv > 0 || p.egg > 0 || p.dead || this.s.m.done || (h === 'cian' && p.sp > 0)) return false;
     p.inv = 95; p.hurt = 24; p.vx = dir * 5.5; p.vy = -7.5; p.ride = ''; p.g = 0; p.coy = 0; p.bo = 1; p.sp = 0;
     if (p.sh) { p.sh = 0; p.hurt = 10; this.ev('shieldpop', p.x, p.y - 30, 'sp' + h, 0, h); return true; }
     p.hp--;
@@ -352,7 +394,7 @@ export class World {
   private splash(h: Hero) {
     const { s } = this, p = s.p[h];
     this.ev('splash', p.x, this.level.liquid, 'splash' + h, 0, h);
-    if (p.egg === 0) { if (p.sh) p.sh = 0; else p.hp--; }
+    if (p.egg === 0 && !p.god) { if (p.sh) p.sh = 0; else p.hp--; }
     if (p.hp <= 0) { this.die(h); return; }
     p.x = p.sx; p.y = p.sy; p.vx = p.vy = 0; p.inv = 110; p.sp = 0; p.ride = ''; p.g = 1;
   }
@@ -370,7 +412,7 @@ export class World {
     else if (a) at = { x: a.x0 + 130, y: a.floor };
     else if (s.m.ooze > 0 && this.level.ooze) s.m.ooze = Math.max(s.m.ooze, at.y + 260);
     if (a && (at.x < a.x0 || at.x > a.x1)) at = { x: a.x0 + 130, y: a.floor };
-    const keep = { coins: p.coins, ko: p.ko, pb: p.pb };
+    const keep = { coins: p.coins, ko: p.ko, pb: p.pb, fly: p.fly, god: p.god, out: p.out, dead: p.out };
     Object.assign(p, newPlayer(at.x, at.y), keep, { inv: 150 });
     this.ev('respawn', p.x, p.y - 30, 'respawn' + h, 0, h);
   }
@@ -590,7 +632,7 @@ export class World {
     for (const t of l.triggers) {
       if (s.th[t.id]) continue;
       const inside = (h: Hero) => { const p = s.p[h]; return !p.dead && p.x > t.x && p.y > (t.y0 ?? -1e9) && p.y < (t.y1 ?? 1e9); };
-      if (t.both ? HEROES.every(inside) : HEROES.some(inside)) {
+      if (t.both ? this.both(inside) : HEROES.some(inside)) {
         s.th[t.id] = 1;
         if (t.scene) s.m.scene = t.scene;
         if (t.id === 'T6') { s.m.ooze = -1; this.ev('oozeend', t.x, p0(s), t.id); }
@@ -605,7 +647,7 @@ export class World {
     if (!a) {
       for (const d of l.arenas) {
         if (s.th['A' + d.id]) continue;
-        if (HEROES.every((h) => { const p = s.p[h]; return !p.dead && p.x > d.x0 + 40 && p.x < d.x1 - 40 && Math.abs(p.y - d.floor) < 9 * TILE; })) {
+        if (this.both((h) => { const p = s.p[h]; return !p.dead && p.x > d.x0 + 40 && p.x < d.x1 - 40 && Math.abs(p.y - d.floor) < 9 * TILE; })) {
           s.th['A' + d.id] = 1; s.m.arena = d.id; s.m.wave = 0;
           if (d.scene) s.m.scene = d.scene;
           this.spawnWave(d, 0);
@@ -646,7 +688,7 @@ export class World {
     }
     for (const h of HEROES) {
       const p = s.p[h];
-      if (p.dead || p.y < s.m.ooze + 8 || p.x < l.ooze.x0 || p.x > l.ooze.x1) continue;
+      if (p.dead || (p.fly && p.god) || p.y < s.m.ooze + 8 || p.x < l.ooze.x0 || p.x > l.ooze.x1) continue;
       this.ev('splat', p.x, s.m.ooze, 'ooze' + h);
       const inv = p.inv; p.inv = 0;
       if (inv === 0) this.hurt(h, 0); else p.inv = inv;
@@ -657,7 +699,7 @@ export class World {
   private stepExit() {
     const { s, level: l } = this;
     if (s.m.done || l.exit.kind === 'none') return;
-    if (HEROES.every((h) => { const p = s.p[h]; return !p.dead && Math.abs(p.x - l.exit.x) < 90 && Math.abs(p.y - l.exit.y) < 120; })) {
+    if (this.both((h) => { const p = s.p[h]; return !p.dead && Math.abs(p.x - l.exit.x) < 90 && Math.abs(p.y - l.exit.y) < 120; })) {
       s.m.done = s.t; s.m.score += 1000;
       this.ev('exit', l.exit.x, l.exit.y - 60, 'exit');
     }

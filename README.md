@@ -6,6 +6,19 @@ Five levels, two boss fights, eight cutscenes, fifteen hidden golden feathers. W
 
 Everything is original: characters, scenery and animation are drawn in code on a canvas, and music and sound effects are synthesised in the browser.
 
+## Admin mode
+
+For trying things out or playing alone. Log in as usual, press **Admin mode** on the main menu and type the admin password (the `ADMIN_PASSCODE` secret). It stays on until you turn it off or log out.
+
+| Power | Keyboard | What it does |
+| --- | --- | --- |
+| Play alone | | **Start game** works without a second player. A friend can still join with the room code, even in the middle of a level |
+| Fly | F | Hold jump to rise and S to sink. You pass through walls, so puzzles made for two cannot block you |
+| Infinite health | G | On from the start. Protects the admin's hero only |
+| Skip level | N | Goes to the next level, and from the last one to the ending |
+
+Any level can be chosen in the waiting room or the pause menu. While you are alone, your hits also get through armour and boss defences that normally need both heroes. With two people playing, those rules stay as they are.
+
 ## How it works
 
 One Cloudflare Worker serves the whole site.

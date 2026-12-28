@@ -14,10 +14,11 @@ export const TONGUE = 430;
 const go = (e: Enemy, st: string) => { e.st = st; e.tm = 0; };
 
 /** Decides whether a hit gets through a boss's defences. Returns true if damage applies. */
-export function bossDefend(w: World, id: string, e: Enemy, src: DamageSrc): boolean {
+export function bossDefend(w: World, id: string, e: Enemy, src: DamageSrc, solo = false): boolean {
   if (bossOpen(e)) return true;
   const top = e.y - 90;
   if (e.st === 'ko' || e.st === 'rage' || e.st === 'intro' || e.st === 'fall') return false;
+  if (solo) return true; // one player cannot do both heroes' jobs, so every hit counts
   const cracks = src === 'charge' || src === 'reflect' || (e.k === 'clank' && src === 'oar');
   if (e.arm > 0 && cracks && (e.k === 'clank' || e.ph === 1)) {
     e.arm--; e.fl = 22;

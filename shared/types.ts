@@ -68,6 +68,8 @@ export interface Player {
   /** last safe ground */ sx: number; sy: number;
   coins: number; ko: number;
   /** bounced: jump height is not cut by releasing jump */ bo: number;
+  /** Admin powers, and whether this hero is sitting out because an admin plays alone. Set only by the server. */
+  fly: 0 | 1; god: 0 | 1; out: 0 | 1;
 }
 
 export interface Enemy {

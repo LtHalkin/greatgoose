@@ -1,3 +1,5 @@
 # Copy to .dev.vars for local development. Never commit .dev.vars.
 PASSCODE=choose-a-local-passcode
+# Optional. Turns on admin mode.
+ADMIN_PASSCODE=choose-a-local-admin-passcode
 SESSION_SECRET=any-long-random-string-for-local-use

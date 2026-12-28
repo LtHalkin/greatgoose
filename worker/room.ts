@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { BTN_ALL, HEROES, START_LIVES, TICK_MS, type GameEvent, type Hero, type WorldState } from '../shared/types.ts';
+import { BTN_ALL, HEROES, START_LIVES, TICK_MS, other, type GameEvent, type Hero, type WorldState } from '../shared/types.ts';
 import { World, clone } from '../shared/world.ts';
 import { LEVEL_COUNT, getLevel } from '../shared/levels/index.ts';
 import { PRE_SCENE, SCENES, lineMs } from '../shared/story.ts';
@@ -8,7 +8,10 @@ import type { Env } from './index.ts';
 
 type Seat = 0 | 1;
 const SEATS: Seat[] = [0, 1];
-interface SeatRec { token: string; char: Hero | null; ready: boolean }
+interface SeatRec { token: string; char: Hero | null; ready: boolean; /** Admin powers switched on */ fly?: boolean; god?: boolean }
+interface Tag { seat?: Seat; admin?: boolean }
+/** Set by the Worker on every room connection from the signed session. */
+export const ADMIN_HEADER = 'X-Goose-Admin';
 /** Everything that must survive the object being moved or restarted. */
 interface Rec {
   code: string; host: Seat; seats: [SeatRec | null, SeatRec | null];
@@ -80,9 +83,10 @@ export class GameRoom extends DurableObject<Env> {
     return { exists: true, online: SEATS.filter((s) => this.socket(s)).length, full: SEATS.every((s) => r.seats[s] && this.socket(s)), stage: r.stage };
   }
 
-  async fetch(_req: Request): Promise<Response> {
+  async fetch(req: Request): Promise<Response> {
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
+    pair[1].serializeAttachment({ admin: req.headers.get(ADMIN_HEADER) === '1' } satisfies Tag);
     if (!this.rec) { this.send(pair[1], { t: 'err', code: 'missing', m: 'That room does not exist any more.' }); pair[1].close(CLOSE.missing, 'missing'); }
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
@@ -94,7 +98,23 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   // ---------------------------------------------------------------- sockets
-  private seatOf(ws: WebSocket): Seat | null { const a = ws.deserializeAttachment() as { seat?: Seat } | null; return a?.seat ?? null; }
+  private tag(ws: WebSocket) { return ws.deserializeAttachment() as Tag | null; }
+  private seatOf(ws: WebSocket): Seat | null { return this.tag(ws)?.seat ?? null; }
+  private admin(s: Seat) { const ws = this.socket(s); return !!ws && !!this.tag(ws)?.admin; }
+  /** Enough people to play: both of them, or an admin, who may play alone. */
+  private enough() { return SEATS.every((s) => this.socket(s)) || SEATS.some((s) => this.admin(s)); }
+  private solo() { return this.enough() && !SEATS.every((s) => this.socket(s)); }
+  /** Everyone who has to agree has done so. An admin does not wait for a missing partner. */
+  private agreed(v: Set<Seat>) { return v.size > 0 && SEATS.every((s) => v.has(s) || (this.solo() && !this.socket(s))); }
+  /** Copies admin powers, and who is sitting out, into the simulation. */
+  private powers() {
+    const w = this.world, r = this.rec!;
+    if (!w) return;
+    const solo = this.solo(), at = (h: Hero) => SEATS.find((s) => r.seats[s]?.char === h);
+    const out = (h: Hero) => { const s = at(h); return solo && (s === undefined || !this.socket(s)); };
+    // Whoever is playing goes first, so a returning partner appears next to them.
+    for (const h of [...HEROES].sort((a, b) => Number(out(a)) - Number(out(b)))) { const s = at(h), q = s === undefined ? null : r.seats[s]; w.power(h, { fly: !!q?.fly, god: !!q?.god, out: out(h) }); }
+  }
   private socket(s: Seat): WebSocket | null {
     for (const ws of this.ctx.getWebSockets()) if (ws.readyState === WebSocket.OPEN && this.seatOf(ws) === s) return ws;
     return null;
@@ -141,9 +161,16 @@ export class GameRoom extends DurableObject<Env> {
       await this.ctx.storage.setAlarm(Date.now() + EXPIRE_MS);
     } else {
       if (!this.socket(r.host)) r.host = r.host ? 0 : 1;
-      if (r.stage === 'level') this.pause('disconnect', null);
-      if (r.stage === 'scene') this.clearLine();
-      if (r.stage === 'results' || r.stage === 'scene') this.toast('Your partner lost connection. Waiting for them to come back.');
+      if (this.solo()) {
+        // An admin carries on alone, and nothing may keep waiting for the partner's vote.
+        if (r.stage === 'level') this.powers();
+        if (r.stage !== 'lobby') this.toast('Your partner dropped out. Carrying on without them.');
+        if (r.stage === 'scene' && this.agreed(this.skips)) { await this.endScene(); return; }
+        if (r.stage === 'scene' && this.agreed(this.votes)) { await this.nextLine(); return; }
+        if (r.stage === 'results' && this.agreed(this.cont)) { await this.afterResults(); return; }
+      } else if (r.stage === 'level') this.pause('disconnect', null);
+      if (r.stage === 'scene' && !this.solo()) this.clearLine();
+      if (!this.solo() && (r.stage === 'results' || r.stage === 'scene')) this.toast('Your partner lost connection. Waiting for them to come back.');
     }
     await this.save();
     this.room();
@@ -162,21 +189,27 @@ export class GameRoom extends DurableObject<Env> {
     const old = this.socket(seat);
     if (old && old !== ws) { old.serializeAttachment(null); this.send(old, { t: 'err', code: 'replaced', m: 'You opened the game somewhere else.' }); old.close(CLOSE.replaced, 'replaced'); }
     const prev = r.seats[seat];
-    r.seats[seat] = { token, char: prev?.char ?? null, ready: false };
-    ws.serializeAttachment({ seat });
+    const admin = !!this.tag(ws)?.admin, mate = r.seats[seat ? 0 : 1];
+    let char = prev?.char ?? null;
+    // Someone joining an admin's game that is already running takes the hero nobody is playing.
+    if (!char && r.stage !== 'lobby') char = mate?.char ? other(mate.char) : 'cian';
+    r.seats[seat] = { token, char, ready: false, ...(admin ? { fly: !!prev?.fly, god: prev?.god ?? true } : {}) };
+    ws.serializeAttachment({ seat, admin } satisfies Tag);
     this.seen[seat] = Date.now();
     if (!this.socket(r.host)) r.host = seat;
     await this.save();
     this.enc.reset();
+    // A partner dropping into a running game needs a fresh start for both screens.
+    if (r.stage === 'level' && this.timer) this.play();
     this.afterPresence();
     this.room();
     if (this.world && r.stage !== 'lobby') this.broadcast();
   }
 
-  /** Resumes whatever was waiting once both players are connected. */
+  /** Resumes whatever was waiting once enough players are connected. */
   private afterPresence() {
     const r = this.rec!;
-    if (!SEATS.every((s) => this.socket(s))) return;
+    if (!this.enough()) return;
     if (r.stage === 'level' && this.paused?.why === 'disconnect') {
       this.paused = { why: 'countdown', by: null };
       if (this.resumeTimer) clearTimeout(this.resumeTimer);
@@ -203,15 +236,17 @@ export class GameRoom extends DurableObject<Env> {
       case 'ready': if (r.stage !== 'lobby' || !me.char) return; me.ready = m.on === true; break;
       case 'start': {
         if (r.stage !== 'lobby' || seat !== r.host) return;
-        if (!SEATS.every((s) => r.seats[s]?.ready && r.seats[s]?.char && this.socket(s))) return;
-        const lv = Number.isInteger(m.level) ? Math.max(1, Math.min(r.unlocked, m.level)) : 1;
+        const boss = this.admin(seat);
+        // An admin may start alone, but never over the head of a partner who is here and not ready.
+        if (!me.char || !SEATS.every((s) => (this.socket(s) ? r.seats[s]?.char && (r.seats[s]?.ready || (boss && s === seat)) : boss))) return;
+        const lv = Number.isInteger(m.level) ? Math.max(1, Math.min(boss ? LEVEL_COUNT : r.unlocked, m.level)) : 1;
         if (lv === 1) r.totals = { score: 0, golden: Array(LEVEL_COUNT).fill(0), time: 0, deaths: 0 };
         r.lives = START_LIVES;
         await this.enterLevel(lv); return;
       }
-      case 'next': if (r.stage === 'scene') { this.votes.add(seat); if (this.votes.size === 2) await this.nextLine(); else this.room(); } return;
-      case 'skip': if (r.stage === 'scene') { this.skips.add(seat); if (this.skips.size === 2) await this.endScene(); else this.room(); } return;
-      case 'cont': if (r.stage === 'results' || r.stage === 'victory') { this.cont.add(seat); if (this.cont.size === 2) await this.afterResults(); else { if (this.results) this.results.cont = this.bits(this.cont); this.room(); } } return;
+      case 'next': if (r.stage === 'scene') { this.votes.add(seat); if (this.agreed(this.votes)) await this.nextLine(); else this.room(); } return;
+      case 'skip': if (r.stage === 'scene') { this.skips.add(seat); if (this.agreed(this.skips)) await this.endScene(); else this.room(); } return;
+      case 'cont': if (r.stage === 'results' || r.stage === 'victory') { this.cont.add(seat); if (this.agreed(this.cont)) await this.afterResults(); else { if (this.results) this.results.cont = this.bits(this.cont); this.room(); } } return;
       case 'pause': if (r.stage === 'level' && !this.paused) this.pause(m.why === 'away' ? 'away' : 'menu', seat); return;
       case 'resume': if (this.paused && (this.paused.why === 'menu' || this.paused.why === 'away')) this.resume(); return;
       case 'warp': {
@@ -226,9 +261,24 @@ export class GameRoom extends DurableObject<Env> {
         const ws = this.socket(seat);
         if (ws) { ws.serializeAttachment(null); ws.close(CLOSE.left, 'left'); }
         if (r.host === seat) r.host = seat ? 0 : 1;
+        if (r.stage !== 'lobby' && this.solo()) { await this.offline(); return; }
         if (r.stage !== 'lobby') await this.toLobby();
         this.toast('Your partner left the room.');
         if (!SEATS.some((s) => this.socket(s))) await this.offline(); else { await this.save(); this.room(); }
+        return;
+      }
+      case 'admin': {
+        if (!this.admin(seat) || r.stage === 'lobby') return;
+        if (m.do === 'fly' || m.do === 'god') {
+          if (r.stage !== 'level') return;
+          me[m.do] = !me[m.do]; this.powers();
+          if (this.paused) this.broadcast();
+          break;
+        }
+        const lv = m.do === 'skip' ? r.level + 1 : m.do === 'level' && Number.isInteger(m.level) ? m.level : 0;
+        if (lv < 1 || (m.do === 'level' && lv > LEVEL_COUNT) || r.stage === 'victory' || r.scene === 'ending' && r.stage === 'scene') return;
+        this.clearLine(); this.paused = null; this.over = 0; r.lives = START_LIVES;
+        if (lv > LEVEL_COUNT) { this.results = null; r.cp = null; await this.playScene('ending', false); } else await this.enterLevel(lv);
         return;
       }
       default: return;
@@ -247,7 +297,7 @@ export class GameRoom extends DurableObject<Env> {
 
   private async enterLevel(lv: number) {
     const r = this.rec!;
-    r.level = lv; r.unlocked = Math.max(r.unlocked, lv); r.cp = null; this.results = null; this.world = null;
+    r.level = lv; r.cp = null; this.results = null; this.world = null;
     await this.playScene(PRE_SCENE[lv], false);
   }
 
@@ -281,7 +331,7 @@ export class GameRoom extends DurableObject<Env> {
     }
     r.midLevel = false;
     await this.save();
-    if (SEATS.every((s) => this.socket(s))) this.play(); else { this.paused = { why: 'disconnect', by: null }; this.room(); }
+    if (this.enough()) this.play(); else { this.paused = { why: 'disconnect', by: null }; this.room(); }
   }
 
   private restoreWorld() {
@@ -321,6 +371,7 @@ export class GameRoom extends DurableObject<Env> {
 
   // ---------------------------------------------------------------- simulation loop
   private play() {
+    this.powers();
     this.paused = null; this.epoch++; this.enc.reset(); this.events = [];
     for (const s of SEATS) { this.inputs[s].clear(); this.held[s] = 0; this.carry[s] = 0; this.lastIn[s] = this.world!.s.t; }
     this.last = Date.now(); this.acc = 0;
@@ -331,7 +382,7 @@ export class GameRoom extends DurableObject<Env> {
   private pause(why: PauseWhy, by: Seat | null) { this.stop(); this.paused = { why, by }; this.room(); this.broadcast(); }
   private resume() {
     if (!this.world || this.rec!.stage !== 'level') return;
-    if (!SEATS.every((s) => this.socket(s))) { this.paused = { why: 'disconnect', by: null }; this.room(); return; }
+    if (!this.enough()) { this.paused = { why: 'disconnect', by: null }; this.room(); return; }
     this.play();
   }
 
@@ -403,7 +454,7 @@ export class GameRoom extends DurableObject<Env> {
       const ws = this.socket(you);
       if (!ws) continue;
       this.send(ws, { t: 'room', r: {
-        code: r.code, you, host: r.host, seats: [view(0), view(1)], stage: r.stage, level: r.level, unlocked: r.unlocked,
+        code: r.code, you, host: r.host, seats: [view(0), view(1)], stage: r.stage, level: r.level, unlocked: this.admin(you) ? LEVEL_COUNT : r.unlocked, admin: this.admin(you), solo: this.solo(),
         scene: r.stage === 'scene' ? { id: r.scene, line: this.sceneLine, votes: this.bits(this.votes), skips: this.bits(this.skips) } : undefined,
         paused: r.stage === 'level' && this.paused ? this.paused : undefined,
         results: r.stage === 'results' && this.results ? this.results : undefined, totals: r.totals,

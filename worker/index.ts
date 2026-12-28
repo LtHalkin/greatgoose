@@ -1,7 +1,7 @@
 import { CODE_ALPHABET, ROOM_CODE } from '../shared/protocol.ts';
 import { checkPasscode, clearCookie, configured, createSession, readCookie, sameOrigin, sessionCookie, verifySession } from './auth.ts';
 import { loginPage } from './login-page.ts';
-import type { GameRoom } from './room.ts';
+import { ADMIN_HEADER, type GameRoom } from './room.ts';
 export { GameRoom } from './room.ts';
 
 export interface Env {
@@ -10,6 +10,7 @@ export interface Env {
   LOGIN_LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   PASSCODE?: string;
   SESSION_SECRET?: string;
+  ADMIN_PASSCODE?: string;
 }
 
 const SECURITY: Record<string, string> = {
@@ -65,12 +66,26 @@ export default {
       return secure(new Response(null, { status: 303, headers: { Location: '/', 'Set-Cookie': clearCookie() } }), { 'Cache-Control': 'no-store', 'Clear-Site-Data': '"cache"' });
     }
 
-    if (!(await verifySession(env, readCookie(req)))) {
+    const role = await verifySession(env, readCookie(req));
+    if (!role) {
       const page = req.method === 'GET' && (path === '/' || (req.headers.get('Accept') ?? '').includes('text/html'));
       return page ? login(url, '/', 401) : json({ error: 'Please log in first.' }, 401);
     }
 
     // ---- logged in
+    if (path === '/api/me') return json({ admin: role === 'admin', adminAvailable: Boolean(env.ADMIN_PASSCODE) });
+    if (path === '/api/admin') {
+      if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+      if (!sameOrigin(req)) return json({ error: 'Forbidden' }, 403);
+      const b = (await req.json().catch(() => null)) as { on?: unknown; passcode?: unknown } | null;
+      const on = b?.on !== false;
+      if (on) {
+        const ip = req.headers.get('CF-Connecting-IP') ?? 'local';
+        if (env.LOGIN_LIMIT && !(await env.LOGIN_LIMIT.limit({ key: 'admin:' + ip })).success) return json({ error: 'That is a lot of guesses. Wait a minute, then try again.' }, 429);
+        if (!(await checkPasscode(env, typeof b?.passcode === 'string' ? b.passcode : '', 'admin'))) return json({ error: 'That is not the admin password.' }, 403);
+      }
+      return secure(Response.json({ admin: on }), { 'Cache-Control': 'no-store', 'Set-Cookie': sessionCookie(await createSession(env, Date.now(), on ? 'admin' : 'player')) });
+    }
     if (path === '/api/rooms' && req.method === 'POST') {
       if (!sameOrigin(req)) return json({ error: 'Forbidden' }, 403);
       for (let i = 0; i < 6; i++) { const code = newCode(); if (await env.ROOMS.getByName(code).create(code)) return json({ code }); }
@@ -84,7 +99,9 @@ export default {
       if (m[2]) {
         if (req.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return json({ error: 'Expected a WebSocket' }, 426);
         if (!sameOrigin(req)) return json({ error: 'Forbidden' }, 403);
-        return room.fetch(req);
+        // The room trusts this header, so it is always overwritten here and never taken from the visitor.
+        const headers = new Headers(req.headers); headers.set(ADMIN_HEADER, role === 'admin' ? '1' : '0');
+        return room.fetch(new Request(req, { headers }));
       }
       const info = await room.info();
       return json(info, info.exists ? 200 : 404);

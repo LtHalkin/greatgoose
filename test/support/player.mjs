@@ -7,6 +7,11 @@ export async function login(srv, passcode = srv.passcode) {
   const r = await fetch(srv.base + '/login', { method: 'POST', redirect: 'manual', headers: { Origin: srv.base }, body: new URLSearchParams({ passcode, next: '/' }) });
   return { status: r.status, cookie: (r.headers.get('set-cookie') ?? '').split(';')[0], header: r.headers.get('set-cookie') ?? '', body: await r.text() };
 }
+/** Asks for admin powers with an existing session. */
+export async function becomeAdmin(srv, cookie, passcode = srv.admin, headers = {}) {
+  const r = await fetch(srv.base + '/api/admin', { method: 'POST', headers: { Cookie: cookie, Origin: srv.base, 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ on: true, passcode }) });
+  return { status: r.status, cookie: (r.headers.get('set-cookie') ?? '').split(';')[0], body: await r.json() };
+}
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class Player {

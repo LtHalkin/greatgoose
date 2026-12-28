@@ -8,10 +8,10 @@ import { join } from 'node:path';
 export async function startServer(port) {
   if (process.env.BASE_URL) {
     if (!process.env.TEST_PASSCODE) throw new Error('Set TEST_PASSCODE when testing a deployed site.');
-    return { base: process.env.BASE_URL.replace(/\/$/, ''), passcode: process.env.TEST_PASSCODE, remote: true, stop() {} };
+    return { base: process.env.BASE_URL.replace(/\/$/, ''), passcode: process.env.TEST_PASSCODE, admin: process.env.TEST_ADMIN_PASSCODE, remote: true, stop() {} };
   }
-  const dir = mkdtempSync(join(tmpdir(), 'goose-test-')), passcode = 'test-' + randomBytes(6).toString('hex');
-  writeFileSync(join(dir, 'env'), `PASSCODE=${passcode}\nSESSION_SECRET=${randomBytes(24).toString('hex')}\n`);
+  const dir = mkdtempSync(join(tmpdir(), 'goose-test-')), passcode = 'test-' + randomBytes(6).toString('hex'), admin = 'admin-' + randomBytes(6).toString('hex');
+  writeFileSync(join(dir, 'env'), `PASSCODE=${passcode}\nADMIN_PASSCODE=${admin}\nSESSION_SECRET=${randomBytes(24).toString('hex')}\n`);
   const p = spawn('npx', ['wrangler', 'dev', '--port', String(port), '--inspector-port', '0', '--env-file', join(dir, 'env'), '--persist-to', join(dir, 'state'), '--log-level', 'warn'], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
   let log = ''; p.stdout.on('data', (d) => (log += d)); p.stderr.on('data', (d) => (log += d));
   const base = `http://localhost:${port}`;
@@ -20,7 +20,7 @@ export async function startServer(port) {
     if (i > 120 || p.exitCode !== null) throw new Error('The dev server did not start:\n' + log);
     await new Promise((r) => setTimeout(r, 250));
   }
-  return { base, passcode, remote: false, stop() { try { process.kill(-p.pid, 'SIGTERM'); } catch { /* gone */ } rmSync(dir, { recursive: true, force: true }); } };
+  return { base, passcode, admin, remote: false, stop() { try { process.kill(-p.pid, 'SIGTERM'); } catch { /* gone */ } rmSync(dir, { recursive: true, force: true }); } };
 }
 
 /** Small runner: independent cases run at the same time. */

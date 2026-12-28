@@ -1,6 +1,6 @@
 import type { GameEvent, Hero, LevelStats, WorldState } from './types.ts';
 
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 export const ROOM_CODE = /^[BCDFGHJKLMNPQRSTVWXZ2-9]{5}$/;
 export const CODE_ALPHABET = 'BCDFGHJKLMNPQRSTVWXZ23456789';
 
@@ -11,6 +11,7 @@ export interface SeatView { char: Hero | null; ready: boolean; online: boolean }
 export interface RoomView {
   code: string; you: 0 | 1; host: 0 | 1; seats: [SeatView | null, SeatView | null];
   stage: Stage; level: number; unlocked: number;
+  /** You are an admin, and whether an admin is playing without a partner right now. */ admin: boolean; solo: boolean;
   scene?: { id: string; line: number; votes: number; skips: number };
   paused?: { why: PauseWhy; by: 0 | 1 | null };
   results?: LevelStats & { cont: number };
@@ -25,6 +26,7 @@ export type ClientMsg =
   | { t: 'in'; e: number; k: number; b: number[] }
   | { t: 'next' } | { t: 'skip' } | { t: 'cont' } | { t: 'retry' } | { t: 'lobby' }
   | { t: 'pause'; why: 'menu' | 'away' } | { t: 'resume' } | { t: 'warp' } | { t: 'leave' }
+  | { t: 'admin'; do: 'fly' | 'god' | 'skip' } | { t: 'admin'; do: 'level'; level: number }
   | { t: 'ping'; c: number };
 
 export type ServerMsg =

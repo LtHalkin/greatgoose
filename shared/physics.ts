@@ -1,5 +1,6 @@
 import { T_PLAT, T_SOLID, TILE, type LevelDef, type MoverDef, type Rect } from './types.ts';
 
+export const FLY = 10;
 export const RUN = 5, ACC = 0.85, AIR_ACC = 0.6, FRICTION = 0.72, AIR_FRICTION = 0.94;
 export const GRAV = 0.58, FALL_GRAV = 0.7, CUT_GRAV = 1.5, MAX_FALL = 13, JUMP = 13.4;
 export const PLAYER_HW = 15, PLAYER_H = 58;

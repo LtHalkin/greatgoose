@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { runCases, startServer } from '../support/server.mjs';
-import { Player, begin, login, newRoom, pair, sleep } from '../support/player.mjs';
+import { Player, becomeAdmin, begin, login, newRoom, pair, sleep } from '../support/player.mjs';
 import { BTN, MAX_HP } from '../../shared/types.ts';
 
 const srv = await startServer(8791);
@@ -79,8 +79,47 @@ try {
       const { a, b } = await pair(srv, C); await begin(a, b); a.drop(); await b.until('host moves', (p) => p.room.host === 1); b.drop(); await sleep(700); await b.connect(); await b.until('waiting', (p) => p.room.stage === 'level' && p.room.paused?.why === 'disconnect'); await a.connect(); await a.until('playing', (p) => p.room.stage === 'level' && !p.room.paused); a.close(); b.close();
     }],
     ['opening the game twice replaces the old window', async () => { const { a, b, code } = await pair(srv, C); const again = await new Player(srv, C, code, a.token).connect(); await a.until('replaced', (p) => p.closed === 4001); await again.until('seat', (p) => p.room?.you === 0); again.close(); b.close(); }],
-    ['leaving frees the seat and returns the partner to the room', async () => { const { a, b } = await pair(srv, C); await begin(a, b); a.send({ t: 'leave' }); await b.until('lobby', (p) => p.room.stage === 'lobby' && !p.room.seats[0] && p.room.host === 1); assert.ok(b.toasts.some((t) => /left/.test(t))); b.close(); }],
+    ['leaving frees the seat and returns the partner to the room', async () => { const { a, b } = await pair(srv, C); await begin(a, b); a.send({ t: 'leave' }); await b.until('lobby', (p) => p.room.stage === 'lobby' && !p.room.seats[0] && p.room.host === 1); await b.until('the message', (p) => p.toasts.some((t) => /left/.test(t))); b.close(); }],
   ]);
+
+  if (srv.admin) {
+    const AC = (await becomeAdmin(srv, C)).cookie;
+    const soloRoom = async (char = 'cian', level = 1) => { const code = await newRoom(srv, AC), a = await new Player(srv, AC, code).connect(); await a.until('room', (p) => p.room); a.send({ t: 'pick', char }); await a.until('pick', (p) => p.room.seats[0].char === char); a.send({ t: 'start', level }); await a.until('scene', (p) => p.room.stage === 'scene'); a.send({ t: 'skip' }); await a.until('level', (p) => p.room.stage === 'level' && p.state); return { a, code }; };
+    console.log('Admin mode');
+    bad += await runCases([
+      ['needs a session, the right password and this site', async () => {
+        assert.equal((await becomeAdmin(srv, '')).status, 401); const no = await becomeAdmin(srv, C, 'wrong'); assert.equal(no.status, 403); assert.equal(no.cookie, ''); assert.equal((await becomeAdmin(srv, C, srv.passcode)).status, 403);
+        assert.equal((await becomeAdmin(srv, C, srv.admin, { Origin: 'https://evil.test' })).status, 403); assert.equal((await login(srv, srv.admin)).status, 401);
+        assert.equal((await (await get('/api/me', H)).json()).admin, false); assert.equal((await (await get('/api/me', { Cookie: AC })).json()).admin, true);
+        assert.ok(!new RegExp(`\\b${srv.admin}\\b`).test(await (await get(asset, H)).text()), 'the admin password is in the JavaScript');
+      }],
+      ['ordinary players cannot use admin powers, even with a forged header', async () => {
+        const { a, b } = await pair(srv, C); a.send({ t: 'start', level: 5 }); await begin(a, b); for (const d of ['fly', 'god', 'skip']) a.send({ t: 'admin', do: d }); a.send({ t: 'admin', do: 'level', level: 5 }); await sleep(300);
+        assert.equal(a.room.admin, false); assert.equal(a.room.stage, 'level'); assert.equal(a.room.level, 1); assert.equal(a.state.p.cian.fly, 0); assert.equal(a.state.p.cian.god, 0); a.close(); b.close();
+        const code = await newRoom(srv, C), c = await new Player(srv, C, code).connect({ 'X-Goose-Admin': '1' }); await c.until('room', (p) => p.room); assert.equal(c.room.admin, false); c.send({ t: 'pick', char: 'cian' }); c.send({ t: 'ready', on: true }); c.send({ t: 'start', level: 1 }); await sleep(250); assert.equal(c.room.stage, 'lobby'); c.close();
+      }],
+      ['one admin starts alone, flies and cannot be hurt', async () => {
+        const { a } = await soloRoom('sarah', 3); assert.equal(a.room.level, 3); assert.equal(a.room.solo, true); assert.equal(a.state.p.cian.out, 1); assert.equal(a.state.p.sarah.god, 1); await sleep(200);
+        a.send({ t: 'admin', do: 'fly' }); await a.until('flying', (p) => p.state.p.sarah.fly === 1); const y = a.state.p.sarah.y; a.hold(BTN.J, 25); await a.until('height', (p) => p.state.p.sarah.y < y - 200);
+        a.send({ t: 'admin', do: 'god' }); await a.until('god off', (p) => p.state.p.sarah.god === 0); a.close();
+      }],
+      ['skipping goes through every level to the ending', async () => {
+        const { a } = await soloRoom('cian', 1);
+        for (let n = 2; n <= 5; n++) { a.send({ t: 'admin', do: 'skip' }); await a.until('level ' + n, (p) => p.room.level === n && p.room.stage === 'scene'); a.send({ t: 'skip' }); await a.until('playing ' + n, (p) => p.room.stage === 'level'); }
+        a.send({ t: 'admin', do: 'level', level: 2 }); await a.until('jump back', (p) => p.room.level === 2 && p.room.stage === 'scene'); a.send({ t: 'admin', do: 'level', level: 5 }); await a.until('jump on', (p) => p.room.level === 5); a.send({ t: 'admin', do: 'skip' });
+        await a.until('ending', (p) => p.room.scene?.id === 'ending'); a.send({ t: 'skip' }); await a.until('victory', (p) => p.room.stage === 'victory'); a.close();
+      }],
+      ['a friend can join in the middle and leave again', async () => {
+        const { a, code } = await soloRoom('cian', 2); await sleep(200); const b = await new Player(srv, C, code).connect(); await b.until('playing', (p) => p.room?.stage === 'level' && p.state); assert.equal(b.room.seats[1].char, 'sarah'); assert.equal(b.room.admin, false);
+        await a.until('partner', (p) => !p.room.solo && p.state.p.sarah.out === 0 && p.state.p.sarah.hp === MAX_HP); assert.ok(Math.abs(a.state.p.sarah.x - a.state.p.cian.x) < 300); const x = a.state.p.sarah.x; b.hold(BTN.R, 30); await a.until('sees them move', (p) => p.state.p.sarah.x > x + 40);
+        b.drop(); await a.until('alone again', (p) => p.room.solo && p.state.p.sarah.out === 1); const t = a.state.t; await a.until('still running', (p) => p.state.t > t + 20); assert.equal(a.room.paused, undefined);
+        await b.connect(); await a.until('back', (p) => p.state.p.sarah.out === 0); b.send({ t: 'leave' }); await a.until('left', (p) => p.room.solo && p.room.stage === 'level' && !p.room.seats[1]); a.close();
+      }],
+      ['an admin alone can pause, drop and come back', async () => {
+        const { a } = await soloRoom('cian', 1); a.send({ t: 'pause', why: 'menu' }); await a.until('pause', (p) => p.room.paused); a.send({ t: 'resume' }); await a.until('resume', (p) => !p.room.paused); a.drop(); await sleep(300); await a.connect(); await a.until('playing', (p) => p.room.stage === 'level' && !p.room.paused && p.room.seats[0].online, 9000); a.close();
+      }],
+    ]);
+  } else console.log('Admin mode: skipped, no admin password given');
 
   if (!srv.remote) {
     console.log('Limits');
