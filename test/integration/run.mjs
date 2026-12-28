@@ -91,7 +91,9 @@ try {
         assert.equal((await becomeAdmin(srv, '')).status, 401); const no = await becomeAdmin(srv, C, 'wrong'); assert.equal(no.status, 403); assert.equal(no.cookie, ''); assert.equal((await becomeAdmin(srv, C, srv.passcode)).status, 403);
         assert.equal((await becomeAdmin(srv, C, srv.admin, { Origin: 'https://evil.test' })).status, 403); assert.equal((await login(srv, srv.admin)).status, 401);
         assert.equal((await (await get('/api/me', H)).json()).admin, false); assert.equal((await (await get('/api/me', { Cookie: AC })).json()).admin, true);
-        assert.ok(!new RegExp(`\\b${srv.admin}\\b`).test(await (await get(asset, H)).text()), 'the admin password is in the JavaScript');
+        const js = await (await get(asset, H)).text(); assert.ok(!js.includes('ADMIN_PASSCODE'));
+        // Only the random password of a local run can be searched for: a real one may be a word the game's own text uses.
+        if (!srv.remote) assert.ok(!js.includes(srv.admin), 'the admin password is in the JavaScript');
       }],
       ['ordinary players cannot use admin powers, even with a forged header', async () => {
         const { a, b } = await pair(srv, C); a.send({ t: 'start', level: 5 }); await begin(a, b); for (const d of ['fly', 'god', 'skip']) a.send({ t: 'admin', do: d }); a.send({ t: 'admin', do: 'level', level: 5 }); await sleep(300);
