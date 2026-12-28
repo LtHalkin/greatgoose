@@ -13,6 +13,8 @@ export const SCENES: Record<string, Scene> = {
     cast: { cian: { x: 22, mood: 'happy' }, sarah: { x: 35, mood: 'happy' }, gooise: { x: 58, f: -1, mood: 'happy' }, pengiu: { x: 70, f: -1, mood: 'happy' }, fredo: { x: 112, f: -1, mood: 'happy' } },
     lines: [
       { who: 'story', text: 'The Insomnia coffee shop, Puddlewick. A perfect day. Four friends, one table, nineteen sandwiches.' },
+      { who: 'sarah', text: 'Nobody touches a sandwich until I say so.', mood: 'sly' },
+      { who: 'cian', text: 'Hands are on the table until you say so, Mother.', mood: 'nervous', set: { sarah: { mood: 'laugh' } } },
       { who: 'gooise', text: 'HONK! Who drank my pond?!', mood: 'surprised', set: { cian: { mood: 'surprised' }, sarah: { mood: 'surprised' } }, fx: 'shake' },
       { who: 'pengiu', text: 'He is right. It was a pond this morning. Now it is an espresso.', mood: 'sad' },
       { who: 'sarah', text: 'The three Moon Pearls keep it full. Somebody must have taken them!', mood: 'angry' },
