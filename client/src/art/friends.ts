@@ -37,7 +37,7 @@ export function drawGoose(c: Ctx, p: Pose) {
     c.fillStyle = INK; c.beginPath(); c.arc(16.5, -1.6, 1.1, 0, 7); c.fill();
     eye(c, 3, -3.4, 4.6, 5.8, '#3a2a55', '#6d5a94', m, t);
     if (m === 'angry') line(c, [[-2, -11.5], [8, -8.4]], 2.8); else if (m === 'sad' || m === 'scared') line(c, [[-2, -9.6], [7, -12.6]], 2.4);
-    if (m === 'love') { c.fillStyle = '#ff9db0'; c.globalAlpha = 0.8; c.beginPath(); c.ellipse(0, 4, 3.6, 2.2, 0, 0, 7); c.fill(); c.globalAlpha = 1; }
+    if (m === 'fond') { c.fillStyle = '#ff9db0'; c.globalAlpha = 0.8; c.beginPath(); c.ellipse(0, 4, 3.6, 2.2, 0, 0, 7); c.fill(); c.globalAlpha = 1; }
     for (const [x, r] of [[-2, -0.5], [2, -0.1]] as const) at(c, x, -11, r + Math.sin(t * 5) * 0.08, 1, 1, () => curve(c, [0, 0], [-1, -5], [2, -7], 3));
   });
   // blue neckerchief

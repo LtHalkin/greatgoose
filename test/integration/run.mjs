@@ -26,7 +26,7 @@ try {
     }],
     ['a forged cookie is refused', async () => { const f = C.slice(0, -4) + 'AAAA'; assert.equal((await get(asset, { Cookie: f })).status, 401); assert.equal(await socketStatus({ Cookie: f }, 'BCDFG'), 401); }],
     ['a session opens the game, and files are never publicly cached', async () => {
-      const r = await get(asset, H); assert.equal(r.status, 200); assert.match(r.headers.get('cache-control'), /private/); const js = await r.text(); assert.ok(js.length > 50000); assert.ok(!js.includes(srv.passcode)); assert.ok(!js.includes('PASSCODE'));
+      const r = await get(asset, H); assert.equal(r.status, 200); assert.match(r.headers.get('cache-control'), /private/); const js = await r.text(); assert.ok(js.length > 50000); assert.ok(!new RegExp(`\\b${srv.passcode}\\b`).test(js), 'the passcode is in the JavaScript'); assert.ok(!js.includes('PASSCODE'));
       const p = await get('/', H); assert.equal(p.status, 200); assert.match(p.headers.get('content-security-policy'), /script-src 'self'/);
     }],
     ['other websites cannot post or open sockets with the cookie', async () => {

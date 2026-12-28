@@ -1,7 +1,7 @@
 import type { ThemeName } from './types.ts';
 
 export type Cast = 'cian' | 'sarah' | 'fredo' | 'gooise' | 'pengiu';
-export type Mood = 'happy' | 'sad' | 'angry' | 'surprised' | 'sly' | 'nervous' | 'scared' | 'laugh' | 'neutral' | 'love';
+export type Mood = 'happy' | 'sad' | 'angry' | 'surprised' | 'sly' | 'nervous' | 'scared' | 'laugh' | 'neutral' | 'fond';
 export interface Actor { x: number; f?: 1 | -1; mood?: Mood; anim?: string; evil?: boolean; caged?: boolean; y?: number; s?: number; hidden?: boolean }
 export interface Line { who: Cast | 'story'; text: string; mood?: Mood; set?: Partial<Record<Cast, Partial<Actor>>>; fx?: string }
 export interface Scene { theme: ThemeName; night?: boolean; music: string; prop?: string; cast: Partial<Record<Cast, Actor>>; lines: Line[] }
@@ -47,7 +47,7 @@ export const SCENES: Record<string, Scene> = {
       { who: 'fredo', text: 'My... mother. She is a log.', mood: 'nervous' },
       { who: 'cian', text: 'Say hello from us!', mood: 'happy' },
       { who: 'pengiu', text: 'He measured me in my sleep, Cian. With a tape measure.', mood: 'scared' },
-      { who: 'gooise', text: 'He measured me too! He is making us jumpers!', mood: 'love' },
+      { who: 'gooise', text: 'He measured me too! He is making us jumpers!', mood: 'fond' },
       { who: 'sarah', text: 'Keep your eyes open. Something about this marsh stinks, and it is not only the marsh.', mood: 'neutral' },
     ],
   },
@@ -106,11 +106,11 @@ export const SCENES: Record<string, Scene> = {
   },
   ending: {
     theme: 'meadow', music: 'victory', prop: 'feast',
-    cast: { cian: { x: 24, mood: 'happy' }, sarah: { x: 38, mood: 'happy' }, gooise: { x: 58, f: -1, mood: 'love' }, pengiu: { x: 70, f: -1, mood: 'happy' }, fredo: { x: 118, f: -1, mood: 'sad', s: 0.62 } },
+    cast: { cian: { x: 24, mood: 'happy' }, sarah: { x: 38, mood: 'happy' }, gooise: { x: 58, f: -1, mood: 'fond' }, pengiu: { x: 70, f: -1, mood: 'happy' }, fredo: { x: 118, f: -1, mood: 'sad', s: 0.62 } },
     lines: [
       { who: 'story', text: 'The crown cracked, the pearls flew home, and Puddlewick pond filled right up to the brim.' },
       { who: 'gooise', text: 'FREE! I am FREE! I am never being captured again until at least Thursday!', mood: 'happy', fx: 'honk', set: { gooise: { anim: 'cheer' } } },
-      { who: 'pengiu', text: 'You came back for us. I am not crying. Penguins just leak.', mood: 'love' },
+      { who: 'pengiu', text: 'You came back for us. I am not crying. Penguins just leak.', mood: 'fond' },
       { who: 'cian', text: 'Of course we did. You still owe me a sandwich.', mood: 'laugh' },
       { who: 'sarah', text: 'Wait. Who is that behind the bush?', mood: 'surprised', set: { fredo: { x: 90 } } },
       { who: 'fredo', text: 'Ribbit. I seem to have shrunk. And I am sorry. I am small and sorry.', mood: 'sad' },

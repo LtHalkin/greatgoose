@@ -9,10 +9,10 @@ export class TileLayer {
   l: LevelDef; res: number;
   constructor(l: LevelDef, res: number) { this.l = l; this.res = res; }
   theme(tx: number): ThemeName { let t = this.l.zones[0].theme; for (const z of this.l.zones) if (tx * TILE >= z.x) t = z.theme; return t; }
-  private at(x: number, y: number) { const l = this.l; if (x < 0 || x >= l.w) return T_SOLID; if (y >= l.h) return T_SOLID; if (y < 0) return l.grid[x] === T_SOLID ? T_SOLID : 0; return l.grid[y * l.w + x]; }
+  private at(x: number, y: number) { const l = this.l; if (x < 0 || x >= l.w) return T_SOLID; if (y >= l.h) return l.grid[(l.h - 1) * l.w + x] === T_SOLID ? T_SOLID : 0; if (y < 0) return l.grid[x] === T_SOLID ? T_SOLID : 0; return l.grid[y * l.w + x]; }
   draw(c: Ctx, x0: number, y0: number, vw: number, vh: number) {
     const s = CH * TILE;
-    for (let j = Math.max(0, Math.floor(y0 / s)); j * s < y0 + vh && j * CH < this.l.h; j++) for (let i = Math.max(0, Math.floor(x0 / s)); i * s < x0 + vw && i * CH < this.l.w; i++) {
+    for (let j = Math.max(0, Math.floor(y0 / s)); j * s < y0 + vh && j * CH < this.l.h + 18; j++) for (let i = Math.max(0, Math.floor(x0 / s)); i * s < x0 + vw && i * CH < this.l.w; i++) {
       const k = j * 1000 + i;
       let q = this.chunks.get(k);
       if (q === undefined) { q = this.paint(i * CH, j * CH); this.chunks.set(k, q); }
@@ -21,11 +21,11 @@ export class TileLayer {
   }
   private paint(cx: number, cy: number) {
     let any = false;
-    for (let y = cy; y < cy + CH; y++) for (let x = cx; x < cx + CH; x++) if (x < this.l.w && y < this.l.h && this.at(x, y)) any = true;
+    for (let y = cy; y < cy + CH; y++) for (let x = cx; x < cx + CH; x++) if (x < this.l.w && y < this.l.h + 18 && this.at(x, y)) any = true;
     if (!any) return null;
     const k = document.createElement('canvas'); k.width = k.height = (CH + 2) * TILE * this.res;
     const c = k.getContext('2d')!; c.scale(this.res, this.res); c.translate((1 - cx) * TILE, (1 - cy) * TILE);
-    const each = (f: (x: number, y: number, t: number, T: Theme) => void) => { for (let y = cy; y < cy + CH; y++) for (let x = cx; x < cx + CH; x++) if (x < this.l.w && y < this.l.h) { const t = this.at(x, y); if (t) f(x, y, t, THEMES[this.theme(x)]); } };
+    const each = (f: (x: number, y: number, t: number, T: Theme) => void) => { for (let y = cy; y < cy + CH; y++) for (let x = cx; x < cx + CH; x++) if (x < this.l.w && y < this.l.h + 18) { const t = this.at(x, y); if (t) f(x, y, t, THEMES[this.theme(x)]); } };
     const S = (x: number, y: number) => this.at(x, y) === T_SOLID;
     each((x, y, t, T) => { if (t === T_SOLID) this.body(c, x, y, T, S); else if (t === T_SPIKE) this.spike(c, x, y); });
     each((x, y, t, T) => { if (t === T_SOLID) this.edges(c, x, y, T, S); else if (t === T_PLAT) this.plat(c, x, y, T); });
