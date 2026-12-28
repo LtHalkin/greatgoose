@@ -1,0 +1,29 @@
+{
+  "name": "great-goose-rescue",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cian & Sarah: The Great Goose Rescue. An online two-player co-op platformer on Cloudflare Workers.",
+  "scripts": {
+    "dev": "npm run build && wrangler dev",
+    "dev:client": "vite build --watch",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:integration": "node test/integration/run.mjs",
+    "test:e2e": "node test/e2e/run.mjs",
+    "check": "npm run typecheck && npm run build && npm test",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0",
+    "ws": "^8.23.4"
+  }
+}
