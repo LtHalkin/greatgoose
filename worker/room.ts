@@ -419,7 +419,7 @@ export class GameRoom extends DurableObject<Env> {
         if (char) line[char] = v;
       }
       w.step({ cian: line.cian ?? 0, sarah: line.sarah ?? 0 });
-      for (const e of w.events) { this.events.push(e); if (e.k === 'checkpoint' || e.k === 'arenaclear' || e.k === 'oozeend') save = true; }
+      for (const e of w.events) { this.events.push(e); if (e.k === 'checkpoint' || e.k === 'arenaclear' || e.k === 'oozeend' || e.k === 'rescue') save = true; }
       w.events = [];
       if (w.s.m.scene) break;
     }

@@ -2,6 +2,7 @@ import type { Actor, Cast, Scene } from '../../../shared/story.ts';
 import { SCENES } from '../../../shared/story.ts';
 import { drawHero } from '../art/heroes.ts';
 import { drawFredo, drawGoose, drawPenguin } from '../art/friends.ts';
+import { drawPet } from '../art/pets.ts';
 import { ell, line, poly, rr, shape, star, type Anim, type Ctx } from '../art/draw.ts';
 import { drawBackground } from './background.ts';
 import { Fx } from './fx.ts';
@@ -9,7 +10,7 @@ import { drawDeco, drawPearl } from './props.ts';
 import { THEMES, hash } from './theme.ts';
 
 type Live = Required<Pick<Actor, 'x' | 'y' | 's' | 'f'>> & Actor & { run: number; moving: boolean };
-const BASE: Record<Cast, number> = { cian: 2.05, sarah: 2.05, fredo: 1.95, gooise: 1.95, pengiu: 1.9 };
+const BASE: Record<Cast, number> = { cian: 2.05, sarah: 2.05, fredo: 1.95, gooise: 1.95, pengiu: 1.9, cora: 1.85, martin: 1.85, bowie: 1.85 };
 
 /** Plays a cutscene on the canvas. The server decides which line is showing. */
 export class Stage {
@@ -40,15 +41,15 @@ export class Stage {
     this.prop(c, floor, U, px, t);
     if (this.dim > 0.01) { c.fillStyle = `rgba(20,6,40,${this.dim * 0.62})`; c.fillRect(-40, -40, vw + 80, vh + 80); }
     // actors, back to front by size so the speaker is never covered
-    const order = (['gooise', 'pengiu', 'cian', 'sarah', 'fredo'] as Cast[]).filter((k) => this.a[k]);
+    const order = (['gooise', 'pengiu', 'cian', 'sarah', 'fredo', 'martin', 'cora', 'bowie'] as Cast[]).filter((k) => this.a[k]);
     for (const k of order) {
-      const a = this.a[k]!, w = this.want[k]!; const dx = w.x - a.x, sp = 34 * dt; a.moving = Math.abs(dx) > 0.4; a.x += Math.abs(dx) < sp ? dx : Math.sign(dx) * sp; a.s += ((w.s ?? 1) - a.s) * Math.min(1, dt * (this.transform >= 0 ? 1 : 5)); a.y += ((w.y ?? 0) - a.y) * Math.min(1, dt * 5);
+      const a = this.a[k]!, w = this.want[k]!; const dx = w.x - a.x, sp = 34 * dt; a.moving = Math.abs(dx) > 0.4; a.x += Math.abs(dx) < sp ? dx : Math.sign(dx) * sp; a.s += ((w.s ?? 1) - a.s) * Math.min(1, dt * (this.transform >= 0 ? 1 : 5)); a.y += ((w.on ? (w.on * U * 100) / vh : (w.y ?? 0)) - a.y) * Math.min(1, dt * 5);
       const speak = l?.who === k && this.lineT < this.talkFor; let f = a.moving && Math.abs(dx) > 3 ? (Math.sign(dx) as 1 | -1) : (w.f ?? 1); let anim = (w.anim ?? 'idle') as Anim; if (a.moving) anim = k === 'fredo' ? 'hop' : 'run'; else if (anim === 'hop') anim = 'idle';
       let evil = !!w.evil, mood = w.mood; if (k === 'fredo' && this.transform >= 0) evil = this.morph(c, a, px(a.x), floor, U, dt, t);
       if (this.transform >= 0 && this.transform < 2.6 && k === 'fredo') { mood = 'angry'; anim = 'roar'; }
       const S = BASE[k] * a.s * U * Math.min(1, vw / 900 + 0.18), y = floor + 26 * U - (a.y / 100) * vh; c.fillStyle = 'rgba(20,8,40,.28)'; if (!a.y) { c.beginPath(); c.ellipse(px(a.x), y, 32 * S, 6 * S, 0, 0, 7); c.fill(); }
       c.save(); c.translate(px(a.x), y); c.scale(S, S); const pose = { t: t + a.x * 0.03, anim, mood, talk: speak, run: t * 11 }; if (w.caged) this.cage(c, false); c.save(); c.scale(f, 1);
-      if (k === 'cian' || k === 'sarah') drawHero(c, k, pose); else if (k === 'fredo') drawFredo(c, { ...pose, evil }); else if (k === 'gooise') drawGoose(c, pose); else drawPenguin(c, pose); c.restore(); if (w.caged) this.cage(c, true); c.restore();
+      if (k === 'cian' || k === 'sarah') drawHero(c, k, pose); else if (k === 'fredo') drawFredo(c, { ...pose, evil }); else if (k === 'gooise') drawGoose(c, pose); else if (k === 'cora' || k === 'martin' || k === 'bowie') drawPet(c, k, pose); else drawPenguin(c, pose); c.restore(); if (w.caged) this.cage(c, true); c.restore();
     }
     if (l?.fx === 'confetti' || this.id === 'victory') { if (Math.random() < 0.6) this.fx.add('conf', Math.random() * vw, -10, { vy: 120, vx: (Math.random() - 0.5) * 60, r: 7, m: 4.5, g: 60, vr: 5, c: ['#ff8a1f', '#ffd34e', '#fff', '#3aa0e8', '#a583f0', '#f0466a'][Math.floor(Math.random() * 6)] }); if (Math.random() < 0.08) this.fx.add('feather', Math.random() * vw, -10, { vy: 60, r: 11, m: 5, g: 20 }); }
     this.fx.draw(c); if (this.fx.flash > 0) { c.globalAlpha = Math.min(0.9, this.fx.flash); c.fillStyle = this.fx.flashCol; c.fillRect(-40, -40, vw + 80, vh + 80); c.globalAlpha = 1; }
@@ -76,4 +77,4 @@ export class Stage {
 }
 /** A calm looping scene for the title screen, using the same cast and art as the game. */
 SCENES.menu = { theme: 'meadow', music: 'menu', prop: 'menu', cast: { cian: { x: 57, mood: 'happy' }, sarah: { x: 67, mood: 'happy', f: -1 }, gooise: { x: 78, f: -1, mood: 'happy' }, pengiu: { x: 86, f: -1, mood: 'happy' }, fredo: { x: 94, f: -1, mood: 'happy' } }, lines: [] };
-SCENES.victory = { theme: 'meadow', music: 'victory', prop: 'feast', cast: { cian: { x: 20, anim: 'cheer', mood: 'laugh' }, sarah: { x: 32, anim: 'cheer', mood: 'laugh' }, gooise: { x: 66, f: -1, anim: 'cheer', mood: 'laugh' }, pengiu: { x: 75, f: -1, anim: 'cheer', mood: 'laugh' }, fredo: { x: 84, f: -1, s: 0.62, mood: 'happy' } }, lines: [] };
+SCENES.victory = { theme: 'meadow', music: 'victory', prop: 'feast', cast: { cian: { x: 20, anim: 'cheer', mood: 'laugh' }, sarah: { x: 32, anim: 'cheer', mood: 'laugh' }, gooise: { x: 66, f: -1, anim: 'cheer', mood: 'laugh' }, pengiu: { x: 75, f: -1, anim: 'cheer', mood: 'laugh' }, fredo: { x: 84, f: -1, s: 0.62, mood: 'happy' }, martin: { x: 9, anim: 'cheer', mood: 'laugh' }, cora: { x: 47, anim: 'cheer', mood: 'laugh' }, bowie: { x: 94, f: -1, anim: 'cheer', mood: 'laugh' } }, lines: [] };

@@ -25,7 +25,7 @@ describe('playing alone as an admin', () => {
   for (const level of [1, 2, 3, 4, 5]) for (const me of HEROES) it(`${me} can finish level ${level} without a partner`, () => {
     const { w, events } = finish(level, me);
     expect(w.s.m.done).toBeGreaterThan(0); expect(w.s.p[me].hp).toBe(MAX_HP); expect(w.s.m.deaths).toBe(0);
-    if (level === 5) expect([...events]).toEqual(expect.arrayContaining(['rage1', 'rage2', 'bossko']));
+    if (level === 5) expect([...events]).toEqual(expect.arrayContaining(['rage1', 'rage2', 'doom', 'rescue', 'bossko']));
   });
   it('leaves the missing hero out of the world', () => {
     const w = alone(1, 'cian'), x = w.s.p.sarah.x; for (let i = 0; i < 200; i++) w.step({ cian: R, sarah: R | A });

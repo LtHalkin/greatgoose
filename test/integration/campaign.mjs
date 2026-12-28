@@ -30,7 +30,7 @@ try {
     console.log(`  ok    level ${level} finished on the server in ${((Date.now() - from) / 1000).toFixed(0)}s, score ${a.state.m.score}, lives ${a.state.m.lives}`);
     if (level < 5) { assert.equal(a.room.stage, 'results'); assert.ok(a.room.results.score > 0); a.send({ t: 'cont' }); b.send({ t: 'cont' }); await skip(a, b); await a.until('next level', (p) => p.room.level === level + 1 && p.room.stage === 'level'); }
   }
-  assert.ok(scenes.has('betrayal') && scenes.has('bossintro'), [...scenes].join());
+  assert.ok(scenes.has('betrayal') && scenes.has('bossintro') && scenes.has('rescue'), [...scenes].join());
   assert.equal(a.room.scene.id, 'ending'); await skip(a, b); await b.until('victory', (p) => p.room.stage === 'victory'); assert.ok(b.room.totals.score > 10000);
   a.send({ t: 'lobby' }); await b.until('lobby', (p) => p.room.stage === 'lobby' && p.room.unlocked === 5);
   console.log(`  ok    betrayal, boss, ending and victory reached; total score ${b.room.totals.score}; all levels unlocked`);

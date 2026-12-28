@@ -1,6 +1,6 @@
 import type { GameEvent, Hero, LevelStats, WorldState } from './types.ts';
 
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 export const ROOM_CODE = /^[BCDFGHJKLMNPQRSTVWXZ2-9]{5}$/;
 export const CODE_ALPHABET = 'BCDFGHJKLMNPQRSTVWXZ23456789';
 

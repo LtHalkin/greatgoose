@@ -71,7 +71,7 @@ export class Audio {
   }
   play(name: string, vol = 1) { const s = (SFX as Record<string, S[]>)[name]; if (!s || !this.ac || this.effects <= 0 || this.ac.state !== 'running') return; const t = this.ac.currentTime; for (const [ty, a, b, d, g, dl = 0] of s) if (ty === 'noise') this.hiss(a, b, t + dl, d, g * 1.6 * vol, this.sfx); else this.tone(ty, a, b, t + dl, d, g * vol, this.sfx); }
   /** Little speech blips, one voice per character. */
-  blip(who: string) { if (!this.ac || this.effects <= 0 || this.ac.state !== 'running') return; const v: Record<string, [OscillatorType, number]> = { cian: ['triangle', 300], sarah: ['triangle', 440], fredo: ['sawtooth', 165], evil: ['sawtooth', 92], gooise: ['square', 350], pengiu: ['sine', 540], story: ['sine', 250] }; const [ty, f] = v[who] ?? v.story; const p = f * (0.9 + Math.random() * 0.24); this.tone(ty, p, p * 0.92, this.ac.currentTime, 0.06, ty === 'sine' || ty === 'triangle' ? 0.13 : 0.07, this.sfx, 2400); }
+  blip(who: string) { if (!this.ac || this.effects <= 0 || this.ac.state !== 'running') return; const v: Record<string, [OscillatorType, number]> = { cian: ['triangle', 300], sarah: ['triangle', 440], fredo: ['sawtooth', 165], evil: ['sawtooth', 92], gooise: ['square', 350], pengiu: ['sine', 540], cora: ['triangle', 620], martin: ['sawtooth', 130], bowie: ['triangle', 720], story: ['sine', 250] }; const [ty, f] = v[who] ?? v.story; const p = f * (0.9 + Math.random() * 0.24); this.tone(ty, p, p * 0.92, this.ac.currentTime, 0.06, ty === 'sine' || ty === 'triangle' ? 0.13 : 0.07, this.sfx, 2400); }
 
   private pump() {
     const a = this.ac!; if (a.state !== 'running') return; const T = TRACKS[this.track]; if (!T || this.music <= 0) { this.next = a.currentTime + 0.1; return; }

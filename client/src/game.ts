@@ -7,7 +7,7 @@ import type { Net } from './net.ts';
 type Snap = Extract<ServerMsg, { t: 'snap' }>;
 type V = { x: number; y: number };
 /** The server decides these; showing a wrong guess would be confusing. */
-const SERVER_ONLY = new Set(['die', 'gameover', 'hurt', 'checkpoint', 'exit', 'bossko', 'bosspoof', 'arena', 'arenaclear', 'respawn', 'splash', 'life', 'rage1', 'rage2', 'friendblast', 'shieldpop', 'ooze', 'oozeend', 'plates']);
+const SERVER_ONLY = new Set(['die', 'gameover', 'hurt', 'checkpoint', 'exit', 'bossko', 'bosspoof', 'arena', 'arenaclear', 'respawn', 'splash', 'life', 'rage1', 'rage2', 'doom', 'doomblast', 'friendblast', 'shieldpop', 'ooze', 'oozeend', 'plates']);
 /** A hero's own actions: predicted for me, taken from the server for my partner. */
 const ACTIONS = new Set(['jump', 'djump', 'land', 'swing', 'spark', 'charge', 'bridge', 'spring', 'emote', 'stomp']);
 

@@ -1,8 +1,8 @@
 import type { ThemeName } from './types.ts';
 
-export type Cast = 'cian' | 'sarah' | 'fredo' | 'gooise' | 'pengiu';
+export type Cast = 'cian' | 'sarah' | 'fredo' | 'gooise' | 'pengiu' | 'cora' | 'martin' | 'bowie';
 export type Mood = 'happy' | 'sad' | 'angry' | 'surprised' | 'sly' | 'nervous' | 'scared' | 'laugh' | 'neutral' | 'fond';
-export interface Actor { x: number; f?: 1 | -1; mood?: Mood; anim?: string; evil?: boolean; caged?: boolean; y?: number; s?: number; hidden?: boolean }
+export interface Actor { x: number; f?: 1 | -1; mood?: Mood; anim?: string; evil?: boolean; caged?: boolean; y?: number; /** height above the floor in art units, for sitting on someone */ on?: number; s?: number; hidden?: boolean }
 export interface Line { who: Cast | 'story'; text: string; mood?: Mood; set?: Partial<Record<Cast, Partial<Actor>>>; fx?: string }
 export interface Scene { theme: ThemeName; night?: boolean; music: string; prop?: string; cast: Partial<Record<Cast, Actor>>; lines: Line[] }
 
@@ -32,13 +32,15 @@ export const SCENES: Record<string, Scene> = {
     cast: { cian: { x: 20, mood: 'happy' }, sarah: { x: 33, mood: 'happy' }, fredo: { x: 60, f: -1, mood: 'happy' }, gooise: { x: 76, f: -1, mood: 'happy' }, pengiu: { x: 88, f: -1, mood: 'happy' } },
     lines: [
       { who: 'cian', text: 'One pearl down. I only fell in the pond a normal amount.', mood: 'happy' },
-      { who: 'fredo', text: 'Marvellous! Shall I mind it for you? I will keep it safe under my pellow.', mood: 'happy' },
-      { who: 'sarah', text: 'Under your what?', mood: 'surprised' },
-      { who: 'fredo', text: 'My pellow. You put your head on it.', mood: 'neutral' },
-      { who: 'cian', text: 'That is a PILLOW, Fredo.', mood: 'laugh' },
-      { who: 'gooise', text: 'That is what he said. Pellow.', mood: 'neutral' },
+      { who: 'fredo', text: 'Marvellous! Shall I mind that pearl for you?', mood: 'sly' },
+      { who: 'cian', text: 'No need. I will keep it safe under my pellow.', mood: 'happy' },
+      { who: 'fredo', text: 'Under your WHAT?', mood: 'surprised' },
+      { who: 'cian', text: 'My pellow. You put your head on it.', mood: 'neutral' },
+      { who: 'fredo', text: 'That is a PILLOW.', mood: 'angry' },
+      { who: 'cian', text: 'That is what I said. Pellow.', mood: 'laugh' },
+      { who: 'sarah', text: 'Leave it, Fredo. I have tried.', mood: 'laugh' },
       { who: 'pengiu', text: 'There is an I in it. There has always been an I in it.', mood: 'sad' },
-      { who: 'gooise', text: 'I like him. He told me I have a very capturable neck.', mood: 'happy' },
+      { who: 'gooise', text: 'I like Fredo. He told me I have a very capturable neck.', mood: 'happy' },
       { who: 'pengiu', text: 'Captivating. He meant captivating.', mood: 'neutral' },
       { who: 'fredo', text: 'Ha ha! Yes! That one. To the woods!', mood: 'nervous', set: { fredo: { anim: 'hop' } } },
     ],
@@ -96,7 +98,9 @@ export const SCENES: Record<string, Scene> = {
     lines: [
       { who: 'cian', text: 'We trusted him. I gave him half my sandwich, Sarah. The GOOD half.', mood: 'sad' },
       { who: 'sarah', text: 'Then let us go and get it back. And our friends. In that order of loudness.', mood: 'angry', set: { cian: { mood: 'neutral' } } },
-      { who: 'cian', text: 'Oar?', mood: 'angry' },
+      { who: 'cian', text: 'Quick question. Did you feed Martin, Cora and Bowie before we left?', mood: 'nervous', set: { sarah: { mood: 'surprised' } } },
+      { who: 'sarah', text: 'I thought YOU fed them.', mood: 'surprised' },
+      { who: 'cian', text: '...Oar?', mood: 'nervous' },
       { who: 'sarah', text: 'Slingshot. Ready?', mood: 'angry' },
       { who: 'cian', text: 'Together.', mood: 'happy', set: { sarah: { mood: 'happy' } } },
     ],
@@ -110,25 +114,48 @@ export const SCENES: Record<string, Scene> = {
       { who: 'gooise', text: 'CIAN! SARAH! The food here is FLIES!', mood: 'happy', fx: 'honk' },
       { who: 'sarah', text: 'Last chance, Fredo. Let them go, and there is a Freddo in it for you.', mood: 'neutral' },
       { who: 'fredo', text: 'A Freddo? ...Is it a caramel one? NO! Too late! The Toad King eats ALONE!', mood: 'surprised' },
-      { who: 'fredo', text: 'AND IT IS PRONOUNCED PELLOW! RIBBIT, FOR THE LAST TIME!', mood: 'angry', fx: 'thunder', set: { fredo: { anim: 'roar' } } },
+      { who: 'fredo', text: 'AND IT IS PRONOUNCED PILLOW! RIBBIT, FOR THE LAST TIME!', mood: 'angry', fx: 'thunder', set: { fredo: { anim: 'roar' } } },
+    ],
+  },
+  rescue: {
+    theme: 'throne', night: true, music: 'betrayal', prop: 'throne',
+    cast: { cian: { x: 7, anim: 'hurt', mood: 'sad' }, sarah: { x: 18, anim: 'hurt', mood: 'sad' }, fredo: { x: 68, f: -1, evil: true, s: 1.5, mood: 'laugh' }, gooise: { x: 81, y: 30, f: -1, caged: true, mood: 'scared' }, pengiu: { x: 93, y: 30, f: -1, caged: true, mood: 'scared' }, martin: { x: -45, mood: 'angry' }, cora: { x: -32, mood: 'angry' }, bowie: { x: -20, mood: 'angry' } },
+    lines: [
+      { who: 'fredo', text: 'HA HA! Look at you! One heart each and not a sandwich between you!', mood: 'laugh', fx: 'thunder' },
+      { who: 'cian', text: 'Sarah... I thought we would get hurt.', mood: 'sad' },
+      { who: 'sarah', text: 'We DID get hurt, Cian.', mood: 'sad' },
+      { who: 'fredo', text: 'Now hold still, while I squash you as flat as a PILLOW!', mood: 'angry', set: { fredo: { anim: 'roar' } } },
+      { who: 'cian', text: '...pellow.', mood: 'neutral' },
+      { who: 'fredo', text: 'STOP IT! THAT IS THE LAST... wait. What is that noise?', mood: 'surprised', fx: 'shake', set: { fredo: { anim: 'idle' } } },
+      { who: 'martin', text: 'AWOOOOOO! Get AWAY from my people!', mood: 'angry', fx: 'shake', set: { martin: { x: 31 }, cora: { x: 43 }, bowie: { x: 53 }, cian: { anim: 'idle', mood: 'surprised' }, sarah: { anim: 'idle', mood: 'surprised' } } },
+      { who: 'sarah', text: 'MARTIN! CORA! BOWIE!', mood: 'happy', set: { cian: { mood: 'happy' } } },
+      { who: 'cora', text: 'Nobody gave us our dinner. We have come to complain.', mood: 'angry' },
+      { who: 'bowie', text: 'I knocked every single vase off your stairs on the way up. No reason.', mood: 'neutral' },
+      { who: 'fredo', text: 'Two cats and a dog? I am the TOAD KING! What are you going to do, SIT on me?', mood: 'laugh' },
+      { who: 'martin', text: '...Yes.', mood: 'angry', fx: 'cages', set: { martin: { x: 56, anim: 'attack' }, cora: { x: 67, on: 246, anim: 'attack' }, bowie: { x: 79, f: -1, anim: 'attack' }, fredo: { anim: 'dizzy', mood: 'surprised' } } },
+      { who: 'gooise', text: 'HOOONK! BITE HIS BOTTOM, MARTIN!', mood: 'laugh', fx: 'honk', set: { gooise: { anim: 'cheer' }, pengiu: { anim: 'cheer', mood: 'laugh' } } },
+      { who: 'cian', text: 'They saved us! Up you get, Sarah. Let us finish this. TOGETHER!', mood: 'angry', set: { cian: { anim: 'cheer' }, sarah: { anim: 'cheer', mood: 'happy' } } },
     ],
   },
   ending: {
     theme: 'meadow', music: 'victory', prop: 'feast',
-    cast: { cian: { x: 24, mood: 'happy' }, sarah: { x: 38, mood: 'happy' }, gooise: { x: 58, f: -1, mood: 'fond' }, pengiu: { x: 70, f: -1, mood: 'happy' }, fredo: { x: 118, f: -1, mood: 'sad', s: 0.62 } },
+    cast: { cian: { x: 24, mood: 'happy' }, sarah: { x: 38, mood: 'happy' }, gooise: { x: 58, f: -1, mood: 'fond' }, pengiu: { x: 70, f: -1, mood: 'happy' }, fredo: { x: 118, f: -1, mood: 'sad', s: 0.62 }, martin: { x: 10, mood: 'happy' }, cora: { x: 48, mood: 'happy' }, bowie: { x: 95, f: -1, mood: 'neutral' } },
     lines: [
       { who: 'story', text: 'The crown cracked, the pearls flew home, and Puddlewick pond filled right up to the brim.' },
       { who: 'gooise', text: 'FREE! I am FREE! I am never being captured again until at least Thursday!', mood: 'happy', fx: 'honk', set: { gooise: { anim: 'cheer' } } },
       { who: 'pengiu', text: 'You came back for us. I am not crying. Penguins just leak.', mood: 'fond' },
-      { who: 'cian', text: 'Of course we did. You still owe me a sandwich.', mood: 'laugh' },
-      { who: 'sarah', text: 'Wait. Who is that behind the bush?', mood: 'surprised', set: { fredo: { x: 90 } } },
+      { who: 'cora', text: 'WE came back for you. They were lying on the floor.', mood: 'neutral' },
+      { who: 'cian', text: 'That is true. Best dog and best cats in the whole world.', mood: 'laugh' },
+      { who: 'martin', text: 'I sat on a KING! Are those sandwiches? Are they MY sandwiches?', mood: 'happy', set: { martin: { anim: 'cheer' } } },
+      { who: 'sarah', text: 'Wait. Who is that behind the bush?', mood: 'surprised', set: { fredo: { x: 86 }, martin: { anim: 'idle' } } },
       { who: 'fredo', text: 'Ribbit. I seem to have shrunk. And I am sorry. I am small and sorry.', mood: 'sad' },
       { who: 'gooise', text: 'He drank my POND.', mood: 'angry' },
       { who: 'fredo', text: 'I gave it back! Mostly! I just... wanted to come for coffee.', mood: 'sad' },
       { who: 'sarah', text: 'Then you should have asked, you daft frog. Sit down. You are holding the umbrella.', mood: 'happy', set: { fredo: { x: 82, mood: 'surprised' } } },
-      { who: 'fredo', text: 'For how long?', mood: 'surprised' },
+      { who: 'bowie', text: 'I pushed your coffee off the table, frog. Now we are even.', mood: 'happy' },
+      { who: 'fredo', text: 'That is fair. How long do I hold it for?', mood: 'surprised' },
       { who: 'pengiu', text: 'All of the summers.', mood: 'happy' },
-      { who: 'cian', text: 'To the greatest goose rescue there ever was!', mood: 'laugh', set: { cian: { anim: 'cheer' }, sarah: { anim: 'cheer', mood: 'laugh' }, gooise: { anim: 'cheer', mood: 'laugh' }, pengiu: { anim: 'cheer', mood: 'laugh' }, fredo: { anim: 'cheer', mood: 'happy' } }, fx: 'confetti' },
+      { who: 'cian', text: 'To the greatest goose rescue there ever was!', mood: 'laugh', set: { cian: { anim: 'cheer' }, sarah: { anim: 'cheer', mood: 'laugh' }, gooise: { anim: 'cheer', mood: 'laugh' }, pengiu: { anim: 'cheer', mood: 'laugh' }, fredo: { anim: 'cheer', mood: 'happy' }, martin: { anim: 'cheer', mood: 'laugh' }, cora: { anim: 'cheer', mood: 'laugh' }, bowie: { anim: 'cheer', mood: 'laugh' } }, fx: 'confetti' },
       { who: 'gooise', text: 'HONK!', mood: 'laugh', fx: 'honk' },
     ],
   },

@@ -9,6 +9,7 @@ import type { Game } from '../game.ts';
 import { keyText } from '../input.ts';
 import { drawBackground } from './background.ts';
 import { Fx } from './fx.ts';
+import { drawPet } from '../art/pets.ts';
 import { chColor, drawBridge, drawCheckpoint, drawCrack, drawCrumble, drawCrystal, drawDeco, drawExit, drawGate, drawItem, drawMover, drawPearl, drawPlate, drawPower, drawShot, drawSpring } from './props.ts';
 import { THEMES, hash } from './theme.ts';
 import { TileLayer } from './tiles.ts';
@@ -73,7 +74,7 @@ export class View {
     this.offscreen(c, g, cx, cy, vw, vh, time);
     c.restore();
     this.weather(c, bg, vw, vh, time, cx);
-    const boss = s.e[s.m.boss]; if (boss?.st === 'rage' || boss?.st === 'ko') { c.fillStyle = `rgba(60,10,70,${0.22 + Math.sin(time * 9) * 0.06})`; c.fillRect(0, 0, vw, vh); }
+    const boss = s.e[s.m.boss]; if (boss?.st === 'rage' || boss?.st === 'ko' || boss?.st === 'doom') { c.fillStyle = `rgba(60,10,70,${0.22 + Math.sin(time * 9) * 0.06})`; c.fillRect(0, 0, vw, vh); }
     if (this.fx.flash > 0) { c.globalAlpha = Math.min(0.85, this.fx.flash); c.fillStyle = this.fx.flashCol; c.fillRect(0, 0, vw, vh); c.globalAlpha = 1; }
   }
 
@@ -99,15 +100,24 @@ export class View {
   private cage(c: Ctx, x: number, y: number, goose: boolean, t: number, boss?: Enemy) {
     const sw = Math.sin(t * 1.4 + (goose ? 0 : 1)) * 0.07; c.save(); c.translate(x, y - 340); line(c, [[0, 0], [Math.sin(-sw) * 340, 340]], 5); c.translate(Math.sin(-sw) * 340, 340); c.rotate(sw);
     shape(c, '#6a6f86', (q) => { q.moveTo(-58, 8); q.quadraticCurveTo(0, -38, 58, 8); q.closePath(); }, 3.4); c.fillStyle = 'rgba(30,15,50,.4)'; c.fillRect(-52, 8, 104, 108);
-    c.save(); c.translate(goose ? -4 : 0, 114); const cheer = boss && (boss.st === 'dizzy' || boss.st === 'frozen' || boss.st === 'ko'); (goose ? drawGoose : drawPenguin)(c, { t: t + x, anim: cheer ? 'cheer' : 'idle', mood: cheer ? 'laugh' : boss?.ph === 3 ? 'angry' : 'scared', talk: !!cheer }); c.restore();
+    c.save(); c.translate(goose ? -4 : 0, 114); const cheer = boss && (boss.st === 'dizzy' || boss.st === 'frozen' || boss.st === 'pinned' || boss.st === 'ko'); (goose ? drawGoose : drawPenguin)(c, { t: t + x, anim: cheer ? 'cheer' : 'idle', mood: cheer ? 'laugh' : boss?.ph === 3 ? 'angry' : 'scared', talk: !!cheer }); c.restore();
     for (let i = -2; i <= 2; i++) { line(c, [[i * 25, 6], [i * 25, 114]], 7); line(c, [[i * 25, 6], [i * 25, 114]], 3, '#c9cede'); } shape(c, '#6a6f86', (q) => rr(q, -60, 112, 120, 13, 5), 3.4); c.restore();
   }
   private enemy(c: Ctx, g: Game, id: string, e: Enemy, t: number) {
     const v = g.pos(id, e); c.save(); c.translate(v.x, v.y); if (!ENEMY[e.k].fly && e.k !== 'fredo') { c.fillStyle = 'rgba(30,15,50,.2)'; c.beginPath(); c.ellipse(0, 1, ENEMY[e.k].hw * 1.15, 5, 0, 0, 7); c.fill(); }
     if (e.k === 'fredo' && e.st === 'tongue') { const r = tongueReach(e.tm) + 40, d = e.f; line(c, [[d * 10, -52], [d * r, -46]], 25); line(c, [[d * 10, -52], [d * r, -46]], 18, '#ff6f8a'); shape(c, '#ff8fa5', ell(d * r, -46, 19, 17), 3.4); }
     c.scale(e.f, 1); if (e.k === 'clank') drawClank(c, e, t); else if (e.k === 'fredo') drawBossFredo(c, e, t, e.vy); else drawFoe(c, e, t); c.restore();
+    if (e.k === 'fredo' && g.world.s.sig.pets) this.pets(c, v.x, v.y, e, t);
     if (e.k === 'fredo' && e.pr) e.pr.forEach((hp, i) => { if (hp > 0) { const q = pearlPos(g.world.s.t + g.alpha, { ...e, x: v.x, y: v.y }, i); drawPearl(c, q.x, q.y, hp, t); } });
     if (e.k === 'fredo' && e.ph === 3 && e.ch! > 0) { c.beginPath(); c.arc(v.x, v.y - 210, 26, -Math.PI / 2, -Math.PI / 2 + (e.ch! / 55) * Math.PI * 2); c.lineWidth = 14; c.strokeStyle = INK; c.stroke(); c.lineWidth = 8; c.strokeStyle = '#bdeeff'; c.stroke(); }
+  }
+  /** Martin, Cora and Bowie hold Fredo down, then hop off to celebrate. */
+  private pets(c: Ctx, x: number, y: number, e: Enemy, t: number) {
+    const ko = e.st === 'ko', q = ko ? Math.min(1, e.tm / 24) : 0;
+    for (const [k, x0, y0, f, x1] of [['martin', -112, 0, 1, -170], ['cora', -14, -146, 1, 150], ['bowie', 96, -4, -1, 215]] as const) {
+      c.save(); c.translate(x + x0 + (x1 - x0) * q, y + y0 * (1 - q) - Math.sin(q * Math.PI) * 60); c.scale(f * 1.05, 1.05);
+      drawPet(c, k, { t: t + x0, anim: ko ? 'cheer' : 'attack', mood: ko ? 'laugh' : 'angry', talk: !ko && Math.sin(t * 3 + x0) > 0.2 }); c.restore();
+    }
   }
   private hero(c: Ctx, g: Game, h: Hero, p: Player, t: number, dt: number) {
     const v = g.pos(h, p), s = g.world.s; if (p.dead && p.dead < 60) return; let anim: Anim = 'idle', at = 0;
@@ -194,6 +204,9 @@ export class View {
       case 'reflect': f.text(x, y - 20, 'Batted!', '#ffb347'); f.burst('star', x, y, 6, 200, ['#ffb347'], { r: 8, m: 0.3 }); break;
       case 'slam': f.bump(20); for (let i = -4; i <= 4; i++) f.add('puff', x + i * 22, y - 6, { vx: i * 60, vy: -40, r: 17, m: 0.6, c: '#fffbf2' }); break;
       case 'rage1': case 'rage2': f.bump(24); f.blink('#c77dff', 0.6); f.text(x, y - 60, e.k === 'rage1' ? 'NOW I AM CROSS!' : 'RIBBIT OF DOOM!', '#c8f08a', 38); break;
+      case 'doom': f.bump(20); f.blink('#c77dff', 0.5); f.text(x, y - 60, 'FULL MOON POWER!', '#e4c8ff', 40); break;
+      case 'doomblast': f.blink('#e4c8ff', 1); f.bump(34); f.add('ring', x, y, { r: 620, c: '#c77dff', m: 0.8 }); f.add('ring', x, y, { r: 380, c: '#fff', m: 0.6 }); f.burst('star', x, y, 34, 620, ['#c77dff', '#fff', '#8edb4a'], { r: 13, m: 1 }); break;
+      case 'nibble': f.text(x + (Math.random() - 0.5) * 160, y - 40, ['Chomp!', 'Hiss!', 'Woof!', 'Scratch!'][Math.floor(Math.random() * 4)], '#ffd34e', 26); f.burst('star', x, y, 5, 200, ['#fff', '#ffd34e'], { r: 8, m: 0.4 }); break;
       case 'plates': f.text(x, y - 230, 'Stand on both plates!', '#bdeeff', 34); break; case 'blastcharge': f.text(x, y, 'Hold on...', '#bdeeff', 28); break;
       case 'friendblast': f.blink('#e4f8ff', 0.9); f.bump(26); f.text(x, y - 130, 'HONK + BRRR!', '#bdeeff', 44); f.add('ring', x, y, { r: 330, c: '#bdeeff', m: 0.8 }); f.burst('feather', x, y - 60, 20, 330, ['#fff', '#bdeeff'], { g: 130, r: 10, m: 1.6 }); break;
       case 'shatter': f.burst('chip', x, y, 26, 460, ['#d4f3ff', '#fff'], { g: 800, r: 14, m: 0.9 }); f.bump(9); break; case 'pearlbreak': f.burst('chip', x, y, 14, 330, ['#e4f8ff', '#b3dcf2'], { g: 600, r: 9 }); f.text(x, y - 30, 'Smash!', '#e4f8ff', 26); f.bump(8); break;

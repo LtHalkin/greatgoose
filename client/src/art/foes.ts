@@ -103,13 +103,13 @@ export function drawBossFredo(c: Ctx, e: Enemy, t: number, vy: number) {
   const S = 1.72;
   c.save();
   if (e.fl > 6 && e.fl & 2) c.filter = 'brightness(1.5)';
-  if (e.st === 'tell' || e.st === 'rage') c.translate(Math.sin(t * 60) * 2, 0);
+  if (e.st === 'tell' || e.st === 'rage' || e.st === 'doom' || e.st === 'pinned') c.translate(Math.sin(t * 60) * 2, 0);
   const hovering = ['hover', 'rain', 'volley', 'call', 'rise'].includes(e.st) && e.ph === 2;
   if (hovering) { // flying lily throne
     const w = Math.sin(t * 3) * 3; shape(c, '#2f8f55', (q) => q.ellipse(0, 7 + w, 92, 17, 0, 0, 7), 4); shape(c, '#58bf72', (q) => q.ellipse(0, 3 + w, 84, 12, 0, 0, 7), 0); for (let i = 0; i < 5; i++) { const q = (t * 1.6 + i * 0.2) % 1; c.globalAlpha = 0.5 * (1 - q); c.fillStyle = '#c9a8ff'; c.beginPath(); c.ellipse(-60 + i * 30, 20 + q * 44, 9 * (1 - q) + 2, 5, 0, 0, 7); c.fill(); c.globalAlpha = 1; }
   }
   c.scale(S, S);
-  const map: Record<string, [string, string]> = { intro: ['idle', 'sly'], idle: ['idle', 'angry'], crouch: ['crouch', 'angry'], hop: [vy < 0 ? 'jump' : 'fall', 'angry'], land: ['crouch', 'angry'], tell: ['crouch', 'sly'], tongue: ['tongue', 'angry'], puff: ['puff', 'angry'], spit: ['roar', 'angry'], rain: ['roar', 'angry'], dizzy: ['dizzy', 'sad'], rage: ['roar', 'angry'], rise: ['idle', 'laugh'], hover: ['idle', 'sly'], volley: ['puff', 'angry'], call: ['roar', 'laugh'], fall: ['fall', 'surprised'], frozen: ['dizzy', 'surprised'], ko: ['ko', 'sad'] };
+  const map: Record<string, [string, string]> = { intro: ['idle', 'sly'], idle: ['idle', 'angry'], crouch: ['crouch', 'angry'], hop: [vy < 0 ? 'jump' : 'fall', 'angry'], land: ['crouch', 'angry'], tell: ['crouch', 'sly'], tongue: ['tongue', 'angry'], puff: ['puff', 'angry'], spit: ['roar', 'angry'], rain: ['roar', 'angry'], dizzy: ['dizzy', 'sad'], rage: ['roar', 'angry'], rise: ['idle', 'laugh'], hover: ['idle', 'sly'], volley: ['puff', 'angry'], call: ['roar', 'laugh'], fall: ['fall', 'surprised'], frozen: ['dizzy', 'surprised'], doom: ['roar', 'laugh'], pinned: ['dizzy', 'surprised'], ko: ['ko', 'sad'] };
   const [anim, mood] = map[e.st] ?? ['idle', 'angry'];
   drawFredo(c, { t: e.st === 'frozen' ? 0.3 : t, anim: anim as never, mood, evil: true, armour: e.ph === 1 ? e.arm : 0 });
   c.restore();

@@ -1,15 +1,17 @@
-import { FOREVER, HEROES, type Enemy, type EnemyKind } from './types.ts';
+import { FOREVER, HEROES, MAX_HP, type Enemy, type EnemyKind } from './types.ts';
 import type { DamageSrc, World } from './world.ts';
 import { PLAYER_H, PLAYER_HW, overlap } from './physics.ts';
 
 export const isBoss = (k: EnemyKind) => k === 'clank' || k === 'fredo';
 
 /** States in which a boss is stunned: it takes damage and does not hurt on touch. */
-const OPEN = new Set(['flip', 'dizzy', 'frozen']);
-const HARMLESS = new Set([...OPEN, 'fall', 'ko', 'rage', 'intro']);
+const OPEN = new Set(['flip', 'dizzy', 'frozen', 'pinned']);
+const HARMLESS = new Set([...OPEN, 'fall', 'ko', 'rage', 'intro', 'doom']);
 export const bossOpen = (e: Enemy) => OPEN.has(e.st);
 export const bossTouch = (e: Enemy) => !HARMLESS.has(e.st);
 export const TONGUE = 430;
+/** With this much health left Fredo nearly wins, and Martin, Cora and Bowie arrive. */
+export const RESCUE_HP = 25;
 
 const go = (e: Enemy, st: string) => { e.st = st; e.tm = 0; };
 
@@ -17,7 +19,7 @@ const go = (e: Enemy, st: string) => { e.st = st; e.tm = 0; };
 export function bossDefend(w: World, id: string, e: Enemy, src: DamageSrc, solo = false): boolean {
   if (bossOpen(e)) return true;
   const top = e.y - 90;
-  if (e.st === 'ko' || e.st === 'rage' || e.st === 'intro' || e.st === 'fall') return false;
+  if (e.st === 'ko' || e.st === 'rage' || e.st === 'intro' || e.st === 'fall' || e.st === 'doom') return false;
   if (solo) return true; // one player cannot do both heroes' jobs, so every hit counts
   const cracks = src === 'charge' || src === 'reflect' || (e.k === 'clank' && src === 'oar');
   if (e.arm > 0 && cracks && (e.k === 'clank' || e.ph === 1)) {
@@ -66,6 +68,10 @@ function stepFredo(w: World, id: string, e: Enemy) {
   const b = bounds(w), s = w.s, near = w.nearest(e.x, e.y), hw = 62;
   const phaseFloor = e.ph === 1 ? 100 : e.ph === 2 ? 50 : 0;
   const mouthY = e.y - 46;
+  if (e.ph === 3 && !s.sig.pets && e.hp <= RESCUE_HP) {
+    e.hp = RESCUE_HP; e.vx = 0; e.ch = 0;
+    if (e.st !== 'doom' && !s.m.over) { go(e, 'doom'); s.s = {}; w.ev('doom', e.x, e.y - 120, id); for (const k in s.e) if (k !== id) delete s.e[k]; }
+  }
   if (e.hp <= phaseFloor && e.st !== 'ko' && e.st !== 'rage') {
     e.hp = phaseFloor; e.vx = 0;
     if (e.ph === 3) { go(e, 'ko'); s.s = {}; w.ev('bossko', e.x, e.y - 70, id); s.m.score += 5000; for (const k in s.e) if (k !== id) delete s.e[k]; }
@@ -163,12 +169,26 @@ function stepFredo(w: World, id: string, e: Enemy) {
       break;
     case 'fall': e.vx = 0; if (grounded() || e.y >= b.f) { go(e, 'dizzy'); w.ev('slam', e.x, e.y, id); } break;
     case 'frozen': e.vx = 0; grounded(); if (e.tm > 300) { go(e, 'crouch'); w.ev('shatter', e.x, e.y - 70, id); } break;
+    case 'doom':
+      e.vx = 0; grounded();
+      // The full power of the moon: both heroes are knocked flat with one heart left.
+      if (e.tm === 60) {
+        w.ev('doomblast', e.x, e.y - 70, id);
+        for (const h of HEROES) { const p = s.p[h]; if (!w.alive(h) || p.god) continue; p.hp = 1; p.sh = 0; p.egg = 0; p.fea = 0; p.sp = 0; p.inv = 200; p.hurt = 24; p.vx = p.x < e.x ? -7 : 7; p.vy = -9; p.ride = ''; p.g = 0; p.coy = 0; p.bo = 1; }
+      }
+      if (e.tm > 130 && !s.m.over) {
+        s.sig.pets = FOREVER; s.m.scene = 'rescue'; go(e, 'pinned'); w.ev('rescue', e.x, e.y - 120, id);
+        for (const h of HEROES) if (w.alive(h)) { s.p[h].hp = MAX_HP; s.p[h].inv = 0; }
+      }
+      break;
+    // The pets hold him down and nibble, so the fight always ends even if nobody swings.
+    case 'pinned': e.vx = 0; grounded(); if (e.tm % 36 === 0) { e.hp--; w.ev('nibble', e.x, e.y - 90, id + e.tm); } break;
     case 'ko': grounded(); if (e.tm === 170) { s.m.done = s.t; } break;
   }
   // Phase 2: with every pearl gone his flying lily drops.
   if (e.ph === 2 && ['hover', 'rain', 'volley', 'call', 'rise'].includes(e.st) && e.pr!.length && e.pr!.every((v) => v <= 0)) { e.vy = 0; go(e, 'fall'); w.ev('armor', e.x, e.y - 80, id); }
   // Phase 3: both heroes hold their plates to fire the friendship blast.
-  if (e.ph === 3 && !['frozen', 'ko', 'rage'].includes(e.st)) {
+  if (e.ph === 3 && !['frozen', 'ko', 'rage', 'doom', 'pinned'].includes(e.st)) {
     if (w.on('honk') && w.on('frost')) {
       e.ch!++;
       if (e.ch === 1) w.ev('blastcharge', (b.l + b.r) / 2, b.f - 300, id);

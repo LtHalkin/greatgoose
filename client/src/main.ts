@@ -17,7 +17,7 @@ const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const canvas = $<HTMLCanvasElement>('#game'), ctx = canvas.getContext('2d')!, ui = $('#ui'), hud = $('#hud'), pad = $('#pad'), toastEl = $('#toast'), netEl = $('#net');
 // The Workers and DOM type libraries disagree about <select>, so describe only what is used.
 const levelSelect = () => document.querySelector('select[name=level]') as unknown as { value: string; querySelector(s: string): unknown } | null;
-const NAME: Record<string, string> = { cian: 'Cian', sarah: 'Sarah', fredo: 'Fredo', gooise: 'Gooise', pengiu: 'Pengiu' };
+const NAME: Record<string, string> = { cian: 'Cian', sarah: 'Sarah', fredo: 'Fredo', gooise: 'Gooise', pengiu: 'Pengiu', cora: 'Cora', martin: 'Martin', bowie: 'Bowie' };
 const store = { get: (k: string) => { try { return localStorage.getItem('goose:' + k); } catch { return null; } }, set: (k: string, v: string | null) => { try { v === null ? localStorage.removeItem('goose:' + k) : localStorage.setItem('goose:' + k, v); } catch { /* private mode */ } } };
 const svg = {
   heart: '<svg viewBox="0 0 26 24"><path d="M13 22C-6 8 5-3 13 6c8-9 19 2 0 16z" fill="#f0466a" stroke="#2b1b3d" stroke-width="2.6" stroke-linejoin="round"/></svg>',
@@ -122,7 +122,7 @@ class App {
   }
   private showBanner() { this.banner = performance.now(); if (isTouch() && innerHeight > innerWidth) this.toast('Turn your phone sideways for a bigger view.'); }
 
-  private static SOUND: Record<string, string> = { charge: 'charge', emote: 'ready', whiff: 'swing', clank: 'clink', bosstell: 'tell', bosscharge: 'roar', bosshop: 'spring', bossko: 'roar', bosspoof: 'crack', rage1: 'roar', rage2: 'roar', friendblast: 'blast', pearlbreak: 'shatter', blastcharge: 'power', plates: 'gate', rainstart: 'croak', spawn: 'poof', gameover: 'die', crumble: 'crumble' };
+  private static SOUND: Record<string, string> = { charge: 'charge', emote: 'ready', whiff: 'swing', clank: 'clink', bosstell: 'tell', bosscharge: 'roar', bosshop: 'spring', bossko: 'roar', bosspoof: 'crack', rage1: 'roar', rage2: 'roar', doom: 'roar', doomblast: 'blast', nibble: 'hit', friendblast: 'blast', pearlbreak: 'shatter', blastcharge: 'power', plates: 'gate', rainstart: 'croak', spawn: 'poof', gameover: 'die', crumble: 'crumble' };
   private event(e: GameEvent) {
     const v = this.view, g = this.game; if (!v || !g) return; v.fx.calm = this.calm; if (e.k === 'hurt' && e.who !== g.me) e = { ...e, who: undefined }; v.react(e);
     const p = g.world.s.p[g.me], far = Math.hypot(e.x - p.x, e.y - p.y); if (far > 1500) return; const n = App.SOUND[e.k] ?? e.k; this.audio.play(n, e.who && e.who !== g.me ? 0.5 : Math.max(0.25, 1 - far / 1700)); if (e.k === 'friendblast') this.audio.play('honk'); if (e.k === 'checkpoint') this.audio.play('honk', 0.5);
@@ -224,7 +224,7 @@ class App {
     hud.querySelector('#pause-btn')!.addEventListener('click', () => this.togglePause()); this.portraits = [...document.querySelectorAll<HTMLCanvasElement>('canvas[data-hero]')];
   }
   private bossTip(k: string, ph: number, st: string, open: boolean, me: Hero, solo: boolean) {
-    if (['ko', 'rage', 'fall', 'intro', 'rise'].includes(st)) return ''; if (open) return 'He is dazed. Hit him with everything!'; if (solo) return 'You are on your own, so every hit counts. Fly up and get him!';
+    if (['ko', 'rage', 'fall', 'intro', 'rise'].includes(st)) return ''; if (st === 'doom') return 'Oh no...'; if (st === 'pinned') return 'Martin, Cora and Bowie have him! Finish it!'; if (open) return 'He is dazed. Hit him with everything!'; if (solo) return 'You are on your own, so every hit counts. Fly up and get him!';
     if (k === 'clank' || ph === 1) return keyText(me === 'cian' ? 'Charge him with {SPECIAL} to crack his armour!' : 'Dodge until Cian cracks the armour!');
     if (ph === 2) return me === 'sarah' ? 'Jump and shoot the orbiting pearls!' : 'Bat slime balls at the pearls and guard Sarah!'; return 'Each of you stand on a plate, at the same time!';
   }
