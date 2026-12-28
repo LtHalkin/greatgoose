@@ -341,8 +341,8 @@ export class GameRoom extends DurableObject<Env> {
     const now = this.world.s.t;
     for (let i = 0; i < m.b.length; i++) {
       const tick = m.k + i, v = m.b[i];
-      if (!Number.isInteger(v) || tick > now + MAX_AHEAD) continue;
-      const mask = v & BTN_ALL;
+      if (!Number.isInteger(v) || v < 0 || v > BTN_ALL || tick > now + MAX_AHEAD) continue;
+      const mask = v;
       if (tick <= now) { this.carry[seat] |= mask & ~this.held[seat]; if (tick > this.lastIn[seat]) this.held[seat] = mask; }
       else this.inputs[seat].set(tick, mask);
       if (tick > this.lastIn[seat]) this.lastIn[seat] = tick;

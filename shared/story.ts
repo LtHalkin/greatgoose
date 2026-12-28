@@ -94,7 +94,7 @@ export const SCENES: Record<string, Scene> = {
   },
   bossintro: {
     theme: 'throne', night: true, music: 'betrayal', prop: 'throne',
-    cast: { cian: { x: 14, mood: 'angry' }, sarah: { x: 26, mood: 'angry' }, fredo: { x: 66, f: -1, evil: true, s: 1.6, mood: 'sly' }, gooise: { x: 84, y: 42, f: -1, caged: true, mood: 'sad' }, pengiu: { x: 94, y: 42, f: -1, caged: true, mood: 'sad' } },
+    cast: { cian: { x: 14, mood: 'angry' }, sarah: { x: 26, mood: 'angry' }, fredo: { x: 66, f: -1, evil: true, s: 1.6, mood: 'sly' }, gooise: { x: 81, y: 30, f: -1, caged: true, mood: 'sad' }, pengiu: { x: 93, y: 30, f: -1, caged: true, mood: 'sad' } },
     lines: [
       { who: 'fredo', text: 'You climbed my tower. You broke my doors. You trod on my spikes!', mood: 'angry' },
       { who: 'cian', text: 'They were very pointy. Two stars.', mood: 'angry' },

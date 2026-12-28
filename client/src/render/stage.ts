@@ -32,7 +32,7 @@ export class Stage {
   floor = 0.7;
   draw(c: Ctx, vw: number, vh: number, dt: number, t: number) {
     this.lineT += dt; this.fx.update(dt); this.bolt = Math.max(0, this.bolt - dt * 1.6);
-    const l = this.sc.lines[this.line], U = vh / 640, floor = vh * this.floor, W = vw, px = (x: number) => (W * x) / 100;
+    const l = this.sc.lines[this.line], U = Math.min(vh / 640, vw / 860), floor = vh * this.floor, W = vw, px = (x: number) => (W * x) / 100;
     this.dim += ((l?.fx === 'dim' || (this.transform >= 0 && this.transform < 4.4) ? 1 : 0) - this.dim) * Math.min(1, dt * 3);
     c.save(); if (this.fx.shake > 0.3) c.translate((Math.random() - 0.5) * this.fx.shake, (Math.random() - 0.5) * this.fx.shake);
     drawBackground(c, this.sc.theme, 260 + t * 5, 0, vw, vh, vh); this.ground(c, floor, vw, vh);
@@ -59,7 +59,7 @@ export class Stage {
     const m0 = this.transform; this.transform += dt; const m = this.transform; if (m < 2.6) { this.fx.bump(3 + m * 5); if (Math.random() < 0.5) this.fx.add('dot', x + (Math.random() - 0.5) * 320 * U, floor + 10, { vy: -260, r: 5, m: 0.8, c: ['#c77dff', '#8edb4a', '#e4f8ff'][Math.floor(Math.random() * 3)] }); }
     const k = m < 2.6 ? m / 2.6 : Math.max(0, 1 - (m - 2.6) * 0.8); if (k > 0) { const w = (30 + k * 120 + Math.sin(t * 40) * 8) * U, g = c.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, 'rgba(199,125,255,0)'); g.addColorStop(0.5, `rgba(228,248,255,${k * 0.9})`); g.addColorStop(1, 'rgba(142,219,74,0)'); c.fillStyle = g; c.fillRect(x - w, 0, w * 2, floor + 30); }
     for (let i = 0; i < 3 && m < 2.7; i++) { const q = t * 5 + (i * Math.PI * 2) / 3, r = (150 - m * 42) * U; drawPearl(c, x + Math.cos(q) * r, floor - 130 * U + Math.sin(q) * r * 0.4 - m * 20, 3, t); }
-    c.globalAlpha = Math.min(0.55, m * 0.2); c.fillStyle = '#12061f'; c.save(); c.translate(x, floor + 20 * U); const g = (1 + m * 0.75) * U * 2; c.scale(g, g); c.beginPath(); ell(0, -34, 32, 34)(c); c.fill(); c.beginPath(); poly(c, [[-22, -66], [-26, -92], [-12, -78], [0, -98], [12, -78], [26, -92], [22, -66]]); if (m > 1.6) c.fill(); c.restore(); c.globalAlpha = 1;
+    c.globalAlpha = Math.max(0, Math.min(0.55, m * 0.2) - Math.max(0, m - 2.6) * 0.6); c.fillStyle = '#12061f'; c.save(); c.translate(x, floor + 20 * U); const g = (1 + m * 0.75) * U * 2; c.scale(g, g); c.beginPath(); ell(0, -34, 32, 34)(c); c.fill(); c.beginPath(); poly(c, [[-22, -66], [-26, -92], [-12, -78], [0, -98], [12, -78], [26, -92], [22, -66]]); if (m > 1.6) c.fill(); c.restore(); c.globalAlpha = 1;
     if (m0 < 2.6 && m >= 2.6) { this.want.fredo!.evil = true; a.evil = true; this.fx.blink('#f4eaff', 1); this.fx.bump(34); this.bolt = 1; this.onSfx('roar'); this.onSfx('thunder'); this.fx.burst('star', x, floor - 130 * U, 34, 560, ['#c77dff', '#8edb4a', '#ffd34e'], { r: 14, m: 1.2, g: 300 }); }
     return m >= 2.6;
   }
@@ -68,7 +68,7 @@ export class Stage {
   private prop(c: Ctx, floor: number, U: number, px: (x: number) => number, t: number) {
     const th = this.sc.theme, d = (k: string, x: number, s: number, y = 0) => { c.save(); drawDeco(c, k, px(x), floor + y * U, s * U, t, th); c.restore(); };
     if (th === 'meadow') { d('tree', 6, 1.7); d('tree', 95, 1.5); d('flower', 14, 1.4, 14); d('flower', 48, 1.3, 10); d('bush', 89, 1.8, 4); } if (th === 'forest') { d('pine', 5, 1.9); d('pine', 46, 1.5); d('pine', 97, 2); d('mushroom', 47, 1.6, 12); } if (th === 'marsh') { d('deadtree', 6, 1.7); d('reed', 42, 1.6, 8); d('reed', 95, 1.8, 6); d('lantern', 72, 1.6); } if (th === 'castle') { d('banner', 8, 1.6, -300); d('banner', 42, 1.6, -300); d('torch', 38, 1.5, 10); d('torch', 96, 1.5, 10); }
-    const p = this.sc.prop; if (p === 'picnic' || p === 'feast') d('picnic', 47.5, 1.5, 30); if (p === 'throne') d('throne', 66, 1.2, 8); if (p === 'altar') { d('altar', 40, 1.35, 8); if (this.pearls) { c.save(); c.globalAlpha = 0.4 + Math.sin(t * 7) * 0.2; c.fillStyle = '#e4f8ff'; c.beginPath(); c.ellipse(px(40), floor - 100 * U, 120 * U, 60 * U, 0, 0, 7); c.fill(); c.restore(); } }
+    const p = this.sc.prop; if (p === 'picnic' || p === 'feast') d('picnic', 47.5, 1.5, 30); if (p === 'throne') d('throne', 66, 1.2, 8); if (p === 'altar') { d('altar', 40, 1.35, 8); if (this.pearls) { const r = 170 * U, X = px(40), Y = floor - 100 * U, g = c.createRadialGradient(X, Y, 0, X, Y, r), k = 0.75 + Math.sin(t * 7) * 0.2; g.addColorStop(0, `rgba(228,248,255,${k})`); g.addColorStop(0.35, `rgba(190,232,255,${k * 0.4})`); g.addColorStop(1, 'rgba(190,232,255,0)'); c.fillStyle = g; c.fillRect(X - r, Y - r, r * 2, r * 2); } }
     if (p === 'feast') { const x = px(84), y = floor + 26 * U; c.save(); c.translate(x, y); c.scale(U, U); line(c, [[0, -44], [6, -230]], 9); line(c, [[0, -44], [6, -230]], 4.6, '#c98d4e'); for (let i = 0; i < 6; i++) { const a = -110 + i * 37, b = a + 37; shape(c, i % 2 ? '#fffbf2' : '#e8483f', (q) => { q.moveTo(6, -262); q.quadraticCurveTo(a * 0.75 + 6, -248, a + 6, -196); q.quadraticCurveTo((a + b) / 2 + 6, -186, b + 6, -196); q.quadraticCurveTo(b * 0.75 + 6, -248, 6, -262); q.closePath(); }, 3); } c.restore(); }
     void star; void ell;
   }

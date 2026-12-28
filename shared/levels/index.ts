@@ -126,7 +126,7 @@ function level3(): LevelDef {
       [['shell', 185, 15], ['shell', 197, 15], ['wisp', 191, 8], ['frog', 200, 15]],
     ], 'Ambush!')
     .ground(179, 233, 15).plat(184, 187, 12).plat(195, 198, 12).gate(204, 12, 3, ['ambush']);
-  b.plat(206, 207, 13).block(209, 11, 8, 4).carve(210, 13, 6, 2).crack(209, 13, 1, 2).power('golden', 214, 13).coins(211, 14, 3).coins(210, 9, 6)
+  b.plat(206, 207, 13).block(209, 11, 8, 4).carve(209, 13, 7, 2).crack(209, 13, 1, 2).power('golden', 214, 13).coins(211, 14, 3).coins(210, 9, 6)
     .npc('gooise', 221, 15, 'Those froglets asked for me by name. Is that normal?', 'sad').npc('pengiu', 230, 15, 'Third pearl! We are done! Why is Fredo doing a tiny evil dance?', 'surprised')
     .decos('reed', 15, [206, 219, 223, 232]).decos('lantern', 15, [205, 218]).deco('deadtree', 228, 15, 1.2)
     .exit(226, 15, 'pearl');

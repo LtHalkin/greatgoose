@@ -11,12 +11,13 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:integration": "node test/integration/run.mjs",
+    "test:campaign": "node test/integration/campaign.mjs",
     "test:e2e": "node test/e2e/run.mjs",
-    "check": "npm run typecheck && npm run build && npm test",
+    "check": "npm run typecheck && npm run build && npm test && npm run test:integration",
     "deploy": "npm run build && wrangler deploy"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.18"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261223.1",

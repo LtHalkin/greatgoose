@@ -13,6 +13,8 @@ export type Leg =
   | { who: Hero; x: number; y: number; r?: number; hold?: number }
   | { both: [number, number, number, number] }
   | { act: [Hero, number, number] }
+  /** Sarah jumps and shoots a crystal, trying again if something gets in the way. */
+  | { light: [number, number] }
   | { wait: number }
   | { fight: string };
 
@@ -33,21 +35,36 @@ export class Pilot {
   levelId: number;
   constructor(levelId: number, state?: WorldState) { this.levelId = levelId; this.w = new World(getLevel(levelId), state); }
 
-  tick(c: number, s: number) { this.w.step({ cian: c, sarah: s }); this.w.s.m.scene = ''; this.log.push(c | (s << 8)); }
+  tick(c: number, s: number) {
+    this.w.step({ cian: c, sarah: s }); this.log.push(c | (s << 8));
+    // Play stops for a cutscene here. Stand still afterwards, so a replay has time to reconnect its inputs.
+    if (this.w.s.m.scene) { this.w.s.m.scene = ''; for (let i = 0; i < 40; i++) this.tick(0, 0); }
+  }
   one(who: Hero, m: number) { const o = guard(this.w.s, other(who)); if (who === 'cian') this.tick(m, o); else this.tick(o, m); }
 
   run(legs: Leg[]) {
     legs.forEach((leg, i) => {
       if ('wait' in leg) for (let k = 0; k < leg.wait; k++) this.tick(guard(this.w.s, 'cian'), guard(this.w.s, 'sarah'));
       else if ('act' in leg) for (let k = 0; k < leg.act[2]; k++) this.one(leg.act[0], leg.act[1]);
+      else if ('light' in leg) this.light(leg.light[0], leg.light[1]);
       else if ('fight' in leg) this.fight(leg.fight);
       else if ('both' in leg) { this.goto('cian', leg.both[0], leg.both[1], 30, i); this.goto('sarah', leg.both[2], leg.both[3], 30, i); }
       else this.goto(leg.who, leg.x, leg.y, leg.r ?? 30, i);
     });
   }
 
+  light(dir: number, jump: number) {
+    let lit = false; const hit = () => { if (this.w.events.some((e) => e.k === 'crystal')) lit = true; this.w.events = []; };
+    this.w.events = [];
+    for (let go = 0; go < 6 && !lit; go++) {
+      const x = this.w.s.p.sarah.x;
+      for (let k = 0; k < jump + 69 && !lit; k++) { this.one('sarah', k < 3 ? dir : k < 3 + jump ? J : k < 9 + jump ? J | A : this.w.s.p.sarah.x > x + 8 ? L : this.w.s.p.sarah.x < x - 8 ? R : 0); hit(); }
+    }
+    if (!lit) throw new Error(`L${this.levelId}: Sarah could not light the crystal`);
+  }
+
   /** Best-first search from the current state until `who` stands within r of tile (tx, ty). */
-  goto(who: Hero, tx: number, ty: number, r: number, label: unknown = '') {
+  goto(who: Hero, tx: number, ty: number, r: number, label: unknown = '', until?: (s: WorldState) => boolean, limit = 25000) {
     const gx = (tx + 0.5) * 48, gy = ty * 48;
     const ACTS = [R, L, R | J, L | J, 0, J, R | S, L | S, S, R | A, L | A, J | A, D, D | J, R | J | S];
     type Node = { s: WorldState; m: number; p: Node | null; g: number; h: number; steps: number };
@@ -67,14 +84,14 @@ export class Pilot {
       const n = open[f].pop()!; count--;
       const p = n.s.p[who];
       if (n.h < bestH) { bestH = n.h; bestAt = `${(p.x / 48).toFixed(1)},${(p.y / 48).toFixed(1)}`; }
-      if (Math.abs(p.x - gx) < r && Math.abs(p.y - gy) < 6 && p.g && !p.dead) {
+      if (until ? until(n.s) && !p.dead : Math.abs(p.x - gx) < r && Math.abs(p.y - gy) < 6 && p.g && !p.dead) {
         const chain: Node[] = [];
         for (let q: Node | null = n; q && q.p; q = q.p) chain.push(q);
         chain.reverse().forEach((c) => { for (let k = 0; k < c.steps; k++) this.one(who, c.m); });
         for (let k = 0; k < 10; k++) this.one(who, 0);
         return;
       }
-      if (++expanded > 25000) break;
+      if (++expanded > limit) break;
       for (const m of ACTS) {
         sim.s = clone(n.s); sim.events = [];
         const steps = 7, before = hpSum(n.s);
@@ -177,16 +194,16 @@ export const WALKTHROUGH: Record<number, Leg[]> = {
     { who: 'cian', x: 161, y: 11, r: 24 }, { who: 'sarah', x: 156, y: 11, r: 24 }, { wait: 40 }, { both: [181, 11, 179, 11] }, { who: 'cian', x: 180, y: 11 },
   ],
   2: [
-    { wait: 30 }, { both: [24, 15, 23, 15] }, { both: [43, 15, 42, 15] }, { who: 'sarah', x: 45, y: 15 }, { act: ['sarah', R, 3] }, { act: ['sarah', J, 16] }, { act: ['sarah', J | A, 6] }, { wait: 60 },
+    { wait: 30 }, { both: [24, 15, 23, 15] }, { both: [43, 15, 42, 15] }, { who: 'sarah', x: 45, y: 15 }, { light: [R, 16] }, { wait: 20 },
     { who: 'cian', x: 56, y: 15 }, { who: 'sarah', x: 56, y: 15 }, { both: [70, 15, 69, 15] }, { who: 'cian', x: 84, y: 13 }, { who: 'sarah', x: 84, y: 13 },
     { who: 'cian', x: 94, y: 13 }, { who: 'sarah', x: 90, y: 7 }, { who: 'sarah', x: 103, y: 7 }, { who: 'cian', x: 108, y: 13 }, { who: 'sarah', x: 108, y: 13 },
     { both: [128, 10, 127, 10] }, { who: 'cian', x: 138, y: 9 }, { wait: 230 }, { who: 'sarah', x: 138, y: 9 }, { both: [151, 9, 150, 9] }, { who: 'cian', x: 161, y: 5 }, { who: 'sarah', x: 161, y: 5 },
-    { who: 'cian', x: 170, y: 5 }, { who: 'sarah', x: 160, y: 5 }, { act: ['sarah', R, 3] }, { act: ['sarah', J, 15] }, { act: ['sarah', J | A, 8] }, { wait: 24 }, { who: 'cian', x: 175, y: 5 }, { who: 'sarah', x: 178, y: 5 },
+    { who: 'cian', x: 170, y: 5 }, { who: 'sarah', x: 160, y: 5 }, { light: [R, 15] }, { wait: 20 }, { who: 'cian', x: 175, y: 5 }, { who: 'sarah', x: 178, y: 5 },
     { both: [201, 13, 200, 13] }, { who: 'cian', x: 208, y: 13 }, { who: 'sarah', x: 208, y: 13 }, { fight: 'clank' }, { both: [243, 13, 242, 13] },
   ],
   3: [
     { wait: 30 }, { both: [18, 15, 17, 15] }, { both: [30, 15, 29, 15] }, { both: [40, 12, 39, 12] }, { who: 'cian', x: 46, y: 14 }, { wait: 230 }, { who: 'sarah', x: 46, y: 14 }, { both: [55, 11, 56, 11] }, { both: [63, 11, 62, 11] }, { both: [70, 15, 69, 15] },
-    { who: 'cian', x: 85, y: 15, r: 24 }, { who: 'sarah', x: 77, y: 15 }, { act: ['sarah', R, 3] }, { act: ['sarah', J, 16] }, { act: ['sarah', J | A, 6] }, { wait: 60 }, { who: 'cian', x: 91, y: 15 }, { who: 'sarah', x: 94, y: 15, r: 24 },
+    { who: 'cian', x: 85, y: 15, r: 24 }, { who: 'sarah', x: 77, y: 15 }, { light: [R, 16] }, { wait: 20 }, { who: 'cian', x: 91, y: 15 }, { who: 'sarah', x: 94, y: 15, r: 24 },
     { who: 'cian', x: 120, y: 15, r: 24 }, { who: 'sarah', x: 122, y: 15 }, { both: [137, 15, 136, 15] }, { who: 'cian', x: 150, y: 15, r: 24 }, { who: 'sarah', x: 139, y: 9 }, { who: 'sarah', x: 152, y: 9, r: 24 }, { who: 'sarah', x: 162, y: 15 },
     { both: [170, 15, 169, 15] }, { who: 'cian', x: 180, y: 15 }, { who: 'sarah', x: 180, y: 15 }, { fight: 'ambush' }, { both: [208, 15, 207, 15] }, { both: [226, 15, 225, 15] },
   ],
@@ -194,17 +211,31 @@ export const WALKTHROUGH: Record<number, Leg[]> = {
     { wait: 30 }, { both: [19, 56, 18, 56] }, { both: [33, 56, 32, 56] }, { who: 'sarah', x: 43, y: 56, r: 40 }, { who: 'cian', x: 47, y: 53 }, { who: 'sarah', x: 46, y: 53 },
     { who: 'sarah', x: 59, y: 47 }, { who: 'cian', x: 60, y: 47 }, { who: 'sarah', x: 65, y: 45 }, { who: 'cian', x: 64, y: 45 },
     { who: 'sarah', x: 60, y: 39 }, { who: 'cian', x: 60, y: 39 }, { who: 'cian', x: 43, y: 33 }, { who: 'sarah', x: 44, y: 33 }, { who: 'cian', x: 58, y: 30 }, { who: 'sarah', x: 57, y: 30 },
-    { who: 'sarah', x: 69, y: 24 }, { who: 'cian', x: 68, y: 24 }, { who: 'sarah', x: 62, y: 21 }, { act: ['sarah', L, 3] }, { act: ['sarah', J, 13] }, { act: ['sarah', J | A, 6] }, { wait: 40 },
+    { who: 'sarah', x: 69, y: 24 }, { who: 'cian', x: 68, y: 24 }, { who: 'sarah', x: 62, y: 21 }, { light: [L, 13] }, { wait: 20 },
     { who: 'cian', x: 50, y: 21 }, { who: 'sarah', x: 51, y: 21 }, { who: 'sarah', x: 46, y: 15 }, { who: 'cian', x: 47, y: 15 }, { who: 'sarah', x: 66, y: 10 }, { who: 'cian', x: 67, y: 10 }, { both: [77, 10, 76, 10] },
     { both: [90, 10, 89, 10] }, { who: 'cian', x: 102, y: 10 }, { who: 'sarah', x: 102, y: 10 }, { who: 'cian', x: 110, y: 10, r: 24 }, { who: 'sarah', x: 105, y: 10, r: 24 }, { wait: 40 },
     { who: 'cian', x: 117.5, y: 10 }, { who: 'sarah', x: 117.5, y: 10 }, { fight: 'guard' }, { both: [149, 10, 148, 10] },
   ],
   5: [
     { wait: 30 }, { both: [16, 14, 15, 14] }, { who: 'cian', x: 28, y: 14 }, { who: 'sarah', x: 28, y: 14 }, { who: 'cian', x: 45, y: 14 }, { who: 'sarah', x: 45, y: 14 },
-    { who: 'cian', x: 51, y: 14, r: 24 }, { who: 'sarah', x: 45, y: 14 }, { act: ['sarah', R, 3] }, { act: ['sarah', J, 16] }, { act: ['sarah', J | A, 6] }, { wait: 60 }, { both: [57, 14, 56, 14] },
+    { who: 'cian', x: 51, y: 14, r: 24 }, { who: 'sarah', x: 45, y: 14 }, { light: [R, 16] }, { wait: 20 }, { both: [57, 14, 56, 14] },
     { who: 'cian', x: 68, y: 14 }, { wait: 230 }, { who: 'sarah', x: 68, y: 14 }, { both: [76, 14, 75, 14] }, { who: 'cian', x: 81, y: 14 }, { who: 'sarah', x: 81, y: 14 }, { fight: 'boss' },
   ],
 };
 
-export function solve(level: number) { const p = new Pilot(level); p.run(WALKTHROUGH[level]); for (let i = 0; i < 5; i++) p.tick(0, 0); return p; }
+export function solve(level: number) { const p = new Pilot(level); for (let i = 0; i < 40; i++) p.tick(0, 0); p.run(WALKTHROUGH[level]); for (let i = 0; i < 5; i++) p.tick(0, 0); return p; }
+
+/** Which golden feathers can be collected by leaving the walkthrough at its closest points. */
+export function feathers(level: number): Record<string, string> {
+  const items = getLevel(level).items.map((q, i) => ({ q, i })).filter((o) => o.q.k === 'golden'), snaps: WorldState[] = [];
+  const p = new Pilot(level);
+  for (const leg of WALKTHROUGH[level]) { if ('fight' in leg) snaps.push(clone(p.w.s)); p.run([leg]); if (!p.w.s.m.done) snaps.push(clone(p.w.s)); }
+  const out: Record<string, string> = {};
+  for (const { q } of items) {
+    const tries = snaps.flatMap((s) => HEROES.map((h) => ({ s, h, d: Math.abs(s.p[h].x - q.x) + Math.abs(s.p[h].y - q.y) }))).sort((a, b) => a.d - b.d).slice(0, 6);
+    const key = `${Math.floor(q.x / 48)},${Math.floor(q.y / 48)}`; out[key] = 'unreachable';
+    for (const t of tries) { const a = new Pilot(level, clone(t.s)), had = a.w.s.m.golden; try { a.goto(t.h, q.x / 48 - 0.5, q.y / 48 + 0.5, 30, 'feather', (s) => s.m.golden > had, 6000); out[key] = `${t.h} in ${a.log.length} ticks`; break; } catch { /* try from the next closest point */ } }
+  }
+  return out;
+}
 export { HEROES };
