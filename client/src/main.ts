@@ -18,7 +18,7 @@ const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const canvas = $<HTMLCanvasElement>('#game'), ctx = canvas.getContext('2d')!, ui = $('#ui'), hud = $('#hud'), pad = $('#pad'), vig = $('#vig'), toastEl = $('#toast'), netEl = $('#net');
 // The Workers and DOM type libraries disagree about <select>, so describe only what is used.
 const levelSelect = () => document.querySelector('select[name=level]') as unknown as { value: string; querySelector(s: string): unknown } | null;
-const NAME: Record<string, string> = { cian: 'Cian', sarah: 'Sarah', fredo: 'Fredo', gooise: 'Gooise', pengiu: 'Pengiu', cora: 'Cora', martin: 'Martin', bowie: 'Bowie' };
+const NAME: Record<string, string> = { cian: 'Cian', sarah: 'Sarah', fredo: 'Fredo', gooise: 'Gooise', pengiu: 'Pengiu', cora: 'Cora', martin: 'Martin', bowie: 'Bowie', will: 'Will' };
 const store = { get: (k: string) => { try { return localStorage.getItem('goose:' + k); } catch { return null; } }, set: (k: string, v: string | null) => { try { v === null ? localStorage.removeItem('goose:' + k) : localStorage.setItem('goose:' + k, v); } catch { /* private mode */ } } };
 const svg = {
   heart: '<svg viewBox="0 0 26 24"><path d="M13 22C-6 8 5-3 13 6c8-9 19 2 0 16z" fill="#f0466a" stroke="#2b1b3d" stroke-width="2.6" stroke-linejoin="round"/></svg>',

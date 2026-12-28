@@ -1,6 +1,6 @@
 import type { ThemeName } from './types.ts';
 
-export type Cast = 'cian' | 'sarah' | 'fredo' | 'gooise' | 'pengiu' | 'cora' | 'martin' | 'bowie';
+export type Cast = 'cian' | 'sarah' | 'fredo' | 'gooise' | 'pengiu' | 'cora' | 'martin' | 'bowie' | 'will';
 export type Mood = 'happy' | 'sad' | 'angry' | 'surprised' | 'sly' | 'nervous' | 'scared' | 'laugh' | 'neutral' | 'fond';
 export interface Actor { x: number; f?: 1 | -1; mood?: Mood; anim?: string; evil?: boolean; caged?: boolean; y?: number; /** height above the floor in art units, for sitting on someone */ on?: number; s?: number; hidden?: boolean }
 export interface Line { who: Cast | 'story'; text: string; mood?: Mood; set?: Partial<Record<Cast, Partial<Actor>>>; fx?: string }
@@ -10,12 +10,12 @@ export interface Scene { theme: ThemeName; night?: boolean; music: string; prop?
 export const SCENES: Record<string, Scene> = {
   intro: {
     theme: 'meadow', music: 'meadow', prop: 'cafe',
-    cast: { cian: { x: 22, mood: 'happy' }, sarah: { x: 35, mood: 'happy' }, gooise: { x: 58, f: -1, mood: 'happy' }, pengiu: { x: 70, f: -1, mood: 'happy' }, fredo: { x: 112, f: -1, mood: 'happy' } },
+    cast: { cian: { x: 22, mood: 'happy' }, sarah: { x: 35, mood: 'happy' }, gooise: { x: 58, f: -1, mood: 'happy' }, pengiu: { x: 70, f: -1, mood: 'happy' }, fredo: { x: 112, f: -1, mood: 'happy' }, will: { x: 47, f: -1, hidden: true } },
     lines: [
       { who: 'story', text: 'The Insomnia coffee shop, Puddlewick. A perfect day. Four friends, one table, nineteen sandwiches.' },
       { who: 'sarah', text: 'Nobody touches a sandwich until I say so.', mood: 'sly' },
-      { who: 'cian', text: 'Hands are on the table until you say so, Mommy.', mood: 'nervous', set: { sarah: { mood: 'laugh' } } },
-      { who: 'gooise', text: 'HONK! Who drank my pond?!', mood: 'surprised', set: { cian: { mood: 'surprised' }, sarah: { mood: 'surprised' } }, fx: 'shake' },
+      { who: 'will', text: 'Hands are on the table until you say so, Mommy.', mood: 'happy', set: { will: { hidden: false }, cian: { mood: 'surprised' }, sarah: { mood: 'laugh' } } },
+      { who: 'gooise', text: 'HONK! Who drank my pond?!', mood: 'surprised', set: { will: { hidden: true }, cian: { mood: 'surprised' }, sarah: { mood: 'surprised' } }, fx: 'shake' },
       { who: 'pengiu', text: 'He is right. It was a pond this morning. Now it is an espresso.', mood: 'sad' },
       { who: 'sarah', text: 'The three Moon Pearls keep it full. Somebody must have taken them!', mood: 'angry' },
       { who: 'fredo', text: 'Ribbit-hello! Did somebody say Moon Pearls?', mood: 'happy', set: { fredo: { x: 85, anim: 'hop' } } },

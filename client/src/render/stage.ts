@@ -3,6 +3,7 @@ import { SCENES } from '../../../shared/story.ts';
 import { drawHero } from '../art/heroes.ts';
 import { drawFredo, drawGoose, drawPenguin } from '../art/friends.ts';
 import { drawPet } from '../art/pets.ts';
+import { drawWill, drawWillHands } from '../art/will.ts';
 import { ell, line, poly, rr, shape, star, type Anim, type Ctx } from '../art/draw.ts';
 import { drawBackground } from './background.ts';
 import { R } from '../art/sprites.ts';
@@ -12,7 +13,7 @@ import { drawDeco, drawPearl } from './props.ts';
 import { THEMES, hash } from './theme.ts';
 
 type Live = Required<Pick<Actor, 'x' | 'y' | 's' | 'f'>> & Actor & { run: number; moving: boolean };
-const BASE: Record<Cast, number> = { cian: 2.05, sarah: 2.05, fredo: 1.95, gooise: 1.95, pengiu: 1.9, cora: 1.85, martin: 1.85, bowie: 1.85 };
+const BASE: Record<Cast, number> = { cian: 2.05, sarah: 2.05, fredo: 1.95, gooise: 1.95, pengiu: 1.9, cora: 1.85, martin: 1.85, bowie: 1.85, will: 2.05 };
 
 /** Plays a cutscene on the canvas. The server decides which line is showing. */
 export class Stage {
@@ -40,7 +41,7 @@ export class Stage {
     R.scale = c.getTransform().a; c.save(); if (this.fx.shake > 0.3) c.translate((Math.random() - 0.5) * this.fx.shake, (Math.random() - 0.5) * this.fx.shake);
     drawBackground(c, this.sc.theme, 260 + t * 5, 0, vw, vh, vh, 1, t); skyLife(c, this.sc.theme, vw, vh, t, 260, this.fx.calm); this.ground(c, floor, vw, vh);
     if (this.bolt > 0) for (const x of [0.2, 0.72]) { c.globalAlpha = this.bolt; let X = W * x, Y = 0; const pts: [number, number][] = [[X, Y]]; while (Y < floor * 0.7) { X += (hash(Y, x * 100) - 0.5) * 90; Y += 42; pts.push([X, Y]); } line(c, pts, 11, '#c9a8ff'); line(c, pts, 4, '#fff'); c.globalAlpha = 1; }
-    this.prop(c, floor, U, px, t);
+    this.prop(c, floor, U, px, t, dt, vw);
     // gloomy scenes are lit by their lamps and by whoever is talking
     { const L: Light[] = []; for (const k in this.a) { const a = this.a[k as Cast]!; L.push({ x: px(a.x), y: floor - 60 * U - (a.y / 100) * vh, r: 330 * U * Math.max(1, a.s), col: '#ffffff', a: l?.who === k ? 0.95 : 0.6 }); }
       const th = this.sc.theme; if (th === 'castle') for (const x of [38, 96]) L.push({ x: px(x), y: floor - 140 * U, r: 340 * U, col: '#ffc48a', a: 1 }); if (th === 'marsh') L.push({ x: px(72) + 30 * U, y: floor - 90 * U, r: 340 * U, col: '#ffd9a0', a: 1 }); if (this.pearls) L.push({ x: px(40), y: floor - 100 * U, r: 420 * U, col: '#e4f8ff', a: 1 });
@@ -70,12 +71,22 @@ export class Stage {
     if (m0 < 2.6 && m >= 2.6) { this.want.fredo!.evil = true; a.evil = true; this.fx.blink('#f4eaff', 1); this.fx.bump(34); this.bolt = 1; this.onSfx('roar'); this.onSfx('thunder'); this.fx.burst('star', x, floor - 130 * U, 34, 560, ['#c77dff', '#8edb4a', '#ffd34e'], { r: 14, m: 1.2, g: 300 }); }
     return m >= 2.6;
   }
+  private pop = 0; private popV = 0;
+  /** Will springs up from behind the table and ducks away again. Returns the part of him that goes on top of the table. */
+  private will(c: Ctx, floor: number, U: number, px: (x: number) => number, t: number, dt: number, vw: number) {
+    const w = this.want.will; if (!w) return; const was = this.pop, to = w.hidden ? 0 : 1; this.popV += ((to - this.pop) * 190 - this.popV * 17) * Math.min(dt, 1 / 30); this.pop += this.popV * Math.min(dt, 1 / 30);
+    const x = px(w.x), y = floor + 14 * U, S = BASE.will * U * Math.max(0.8, Math.min(1, vw / 900 + 0.18)), top = (40 * U) / S;
+    if (was < 0.05 && this.pop >= 0.05 && to) { this.onSfx('poof'); for (let i = 0; i < 12; i++) this.fx.add('puff', x + (Math.random() - 0.5) * 110 * U, y - 20 * U, { vx: (Math.random() - 0.5) * 260, vy: -60 - Math.random() * 120, r: 11 * U + 4, m: 0.6, c: '#fffbf2' }); }
+    if (this.pop < 0.02) return; const speak = this.sc.lines[this.line]?.who === 'will' && this.lineT < this.talkFor;
+    const go = (f: () => void) => { c.save(); c.beginPath(); c.rect(x - 200 * U, y - 400 * U, 400 * U, 400 * U); c.clip(); c.translate(x, y + (1 - this.pop) * 100 * S); c.scale(S * (w.f ?? 1), S); f(); c.restore(); };
+    go(() => drawWill(c, t, speak, top)); if (this.pop > 0.9) return () => go(() => drawWillHands(c, t, top, (48 * U) / S));
+  }
   private cage(c: Ctx, front: boolean) { if (!front) { c.fillStyle = 'rgba(30,15,50,.35)'; c.fillRect(-42, -98, 84, 98); return; } for (let i = -2; i <= 2; i++) { line(c, [[i * 20, -98], [i * 20, 0]], 6); line(c, [[i * 20, -98], [i * 20, 0]], 2.6, '#c9cede'); } shape(c, '#6a6f86', (q) => rr(q, -47, -3, 94, 10, 4), 3); shape(c, '#6a6f86', (q) => { q.moveTo(-47, -96); q.quadraticCurveTo(0, -128, 47, -96); q.closePath(); }, 3); }
   private ground(c: Ctx, y: number, vw: number, vh: number) { const T = THEMES[this.sc.theme]; c.fillStyle = T.dirt; c.fillRect(-40, y + 10, vw + 80, vh); c.fillStyle = T.top; if (T.stone) { c.fillRect(-40, y - 6, vw + 80, 60); c.fillStyle = T.topD; for (let x = -20; x < vw + 40; x += 86) c.fillRect(x, y - 6, 3, 60); c.fillStyle = T.topL; c.fillRect(-40, y - 6, vw + 80, 7); } else { c.beginPath(); c.moveTo(-40, vh); c.lineTo(-40, y); for (let x = -40; x <= vw + 40; x += 40) c.lineTo(x, y - 4 + Math.sin(x * 0.012) * 7); c.lineTo(vw + 40, vh); c.fill(); c.fillStyle = T.topL; c.globalAlpha = 0.5; for (let i = 0; i < 26; i++) { c.beginPath(); c.ellipse(hash(i, 5) * vw, y + 12 + hash(i, 6) * 90, 20, 3, 0, 0, 7); c.fill(); } c.globalAlpha = 1; } }
-  private prop(c: Ctx, floor: number, U: number, px: (x: number) => number, t: number) {
+  private prop(c: Ctx, floor: number, U: number, px: (x: number) => number, t: number, dt: number, vw: number) {
     const th = this.sc.theme, d = (k: string, x: number, s: number, y = 0) => { c.save(); drawDeco(c, k, px(x), floor + y * U, s * U, t, th); c.restore(); };
     if (th === 'meadow') { d('tree', 6, 1.7); d('tree', 95, 1.5); d('flower', 14, 1.4, 14); d('flower', 48, 1.3, 10); d('bush', 89, 1.8, 4); } if (th === 'forest') { d('pine', 5, 1.9); d('pine', 46, 1.5); d('pine', 97, 2); d('mushroom', 47, 1.6, 12); } if (th === 'marsh') { d('deadtree', 6, 1.7); d('reed', 42, 1.6, 8); d('reed', 95, 1.8, 6); d('lantern', 72, 1.6); } if (th === 'castle') { d('banner', 8, 1.6, -300); d('banner', 42, 1.6, -300); d('torch', 38, 1.5, 10); d('torch', 96, 1.5, 10); }
-    const p = this.sc.prop; if (p === 'cafe' || p === 'feast') { d('cafe', p === 'cafe' ? 47.5 : 46, 1.6, 6); d('cafetable', 47, 1.5, 28); } if (p === 'throne') d('throne', 66, 1.2, 8); if (p === 'altar') { d('altar', 40, 1.35, 8); if (this.pearls) { const r = 170 * U, X = px(40), Y = floor - 100 * U, g = c.createRadialGradient(X, Y, 0, X, Y, r), k = 0.75 + Math.sin(t * 7) * 0.2; g.addColorStop(0, `rgba(228,248,255,${k})`); g.addColorStop(0.35, `rgba(190,232,255,${k * 0.4})`); g.addColorStop(1, 'rgba(190,232,255,0)'); c.fillStyle = g; c.fillRect(X - r, Y - r, r * 2, r * 2); } }
+    const p = this.sc.prop; if (p === 'cafe' || p === 'feast') { d('cafe', p === 'cafe' ? 47.5 : 46, 1.6, 6); const hands = this.will(c, floor, U, px, t, dt, vw); d('cafetable', 47, 1.5, 28); hands?.(); } if (p === 'throne') d('throne', 66, 1.2, 8); if (p === 'altar') { d('altar', 40, 1.35, 8); if (this.pearls) { const r = 170 * U, X = px(40), Y = floor - 100 * U, g = c.createRadialGradient(X, Y, 0, X, Y, r), k = 0.75 + Math.sin(t * 7) * 0.2; g.addColorStop(0, `rgba(228,248,255,${k})`); g.addColorStop(0.35, `rgba(190,232,255,${k * 0.4})`); g.addColorStop(1, 'rgba(190,232,255,0)'); c.fillStyle = g; c.fillRect(X - r, Y - r, r * 2, r * 2); } }
     if (p === 'menu') { d('cafe', 76, 1.6, 4); }
     if (p === 'feast') { const x = px(84), y = floor + 26 * U; c.save(); c.translate(x, y); c.scale(U, U); line(c, [[0, -44], [6, -230]], 9); line(c, [[0, -44], [6, -230]], 4.6, '#c98d4e'); for (let i = 0; i < 6; i++) { const a = -110 + i * 37, b = a + 37; shape(c, i % 2 ? '#fffbf2' : '#e8483f', (q) => { q.moveTo(6, -262); q.quadraticCurveTo(a * 0.75 + 6, -248, a + 6, -196); q.quadraticCurveTo((a + b) / 2 + 6, -186, b + 6, -196); q.quadraticCurveTo(b * 0.75 + 6, -248, 6, -262); q.closePath(); }, 3); } c.restore(); }
     void star; void ell;

@@ -30,3 +30,5 @@ export function flashed(c: Ctx, s: number, x: number, y: number, w: number, h: n
   const z = scratch.getContext('2d')!; z.setTransform(1, 0, 0, 1, 0, 0); z.globalCompositeOperation = 'source-over'; z.globalAlpha = 1; z.clearRect(0, 0, W, H); z.setTransform(q, 0, 0, q, -x * q, -y * q); draw(z);
   z.setTransform(1, 0, 0, 1, 0, 0); z.globalCompositeOperation = 'source-atop'; z.globalAlpha = a; z.fillStyle = '#fff'; z.fillRect(0, 0, W, H); c.drawImage(scratch, 0, 0, W, H, x, y, W / q, H / q);
 }
+// Signs have writing on them. Anything painted before the fonts arrived is painted again.
+if (typeof document !== 'undefined') document.fonts?.addEventListener('loadingdone', () => sprites.clear());

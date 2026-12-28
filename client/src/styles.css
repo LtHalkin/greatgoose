@@ -68,7 +68,7 @@ button.go:enabled{background:var(--beak)}button.yes:enabled{background:#8fdc6b}b
 .talk{position:fixed;left:50%;bottom:calc(1.1rem + var(--sab));transform:translateX(-50%);width:min(56rem,calc(100% - 2rem));pointer-events:auto}
 .talk .box{background:var(--paper);border:4px solid var(--ink);border-radius:26px 22px 28px 20px;box-shadow:0 7px 0 var(--ink);padding:1.15rem 1.4rem 1rem;min-height:7.4rem;font-size:clamp(1.05rem,2.1vw,1.4rem);line-height:1.35}
 .talk .who{position:absolute;top:-1.15rem;left:1.5rem;font:400 1.3rem/1 Bagel,sans-serif;color:var(--paper);border:var(--edge);border-radius:12px;padding:.42rem .95rem .5rem}
-.who.cian{background:#c9332f}.who.sarah{background:#6a46b8}.who.fredo{background:#2f7d2c}.who.evil{background:#4a1c63;color:#d8ff9e}.who.gooise{background:#1d6fae}.who.pengiu{background:#2a2e42}.who.cora{background:#5d6373}.who.martin{background:#8f4f22}.who.bowie{background:#14736f}
+.who.cian{background:#c9332f}.who.sarah{background:#6a46b8}.who.fredo{background:#2f7d2c}.who.evil{background:#4a1c63;color:#d8ff9e}.who.gooise{background:#1d6fae}.who.pengiu{background:#2a2e42}.who.cora{background:#5d6373}.who.martin{background:#8f4f22}.who.bowie{background:#14736f}.who.will{background:#1f7550}
 .talk.story .box{background:var(--ink);color:var(--paper);text-align:center;display:grid;align-content:center}
 .talk .foot{display:flex;justify-content:space-between;gap:.8rem;margin-top:.6rem;align-items:center}.talk .foot span{font-size:1rem;color:var(--mute)}.talk.story .foot span{color:#d9cde6}
 
