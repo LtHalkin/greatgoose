@@ -1,3 +1,4 @@
+import { flashed, halo } from './sprites.ts';
 import { INK, at, blob, clamp, curve, ell, limb, line, poly, rr, shape, star, type Ctx } from './draw.ts';
 import type { Enemy } from '../../../shared/types.ts';
 import { drawFredo } from './friends.ts';
@@ -12,8 +13,7 @@ function pips(c: Ctx, x: number, y: number, r: number, dx = 1.5, angry = true, t
 
 /** Every regular enemy: feet at the origin, facing right. */
 export function drawFoe(c: Ctx, e: Enemy, t: number) {
-  const flash = e.fl > 6 && (e.fl & 2);
-  if (flash) c.filter = 'brightness(1.7)';
+  if (e.fl > 6 && e.fl & 2) { flashed(c, 1, -70, -110, 140, 140, 0.6, (z) => drawFoe(z, { ...e, fl: 0 }, t)); return; }
   switch (e.k) {
     case 'mud': {
       const s = Math.sin(t * 8 + e.hx), sq = 1 + s * 0.06;
@@ -55,7 +55,7 @@ export function drawFoe(c: Ctx, e: Enemy, t: number) {
       break;
     }
     case 'wisp': {
-      const w = Math.sin(t * 5) * 3; c.save(); c.shadowColor = '#7af0ff'; c.shadowBlur = 22;
+      const w = Math.sin(t * 5) * 3; c.save(); halo(c, 0, -22, 62, '#7af0ff', 0.6);
       c.globalAlpha = 0.94; shape(c, '#9ff2f4', (q) => { q.moveTo(-17, -20); q.quadraticCurveTo(-17, -38, 0, -39); q.quadraticCurveTo(8, -50 + w, 3, -56 + w); q.quadraticCurveTo(20, -48, 17, -24); q.quadraticCurveTo(18, -6, 12, 2 + w); q.quadraticCurveTo(8, -7, 3, 1 - w); q.quadraticCurveTo(-2, -8, -7, 2 + w); q.quadraticCurveTo(-17, -6, -17, -20); q.closePath(); }, 2.8, '#22607c'); c.restore();
       c.fillStyle = '#e8ffff'; c.beginPath(); c.ellipse(1, -20, 9, 11, 0, 0, 7); c.fill();
       c.fillStyle = '#173a52'; c.beginPath(); c.ellipse(-1, -24, 3.4, 5.4, 0.15, 0, 7); c.ellipse(10, -24, 3.2, 5.2, -0.15, 0, 7); c.fill(); shape(c, '#173a52', ell(5, -13, 3, 3.6 + Math.sin(t * 4)), 0); break;
@@ -69,14 +69,13 @@ export function drawFoe(c: Ctx, e: Enemy, t: number) {
       at(c, 1, -33, 0, 1, 1, () => { shape(c, '#8a90a8', (q) => { q.moveTo(-13, 0); q.quadraticCurveTo(-13, -13, 0, -13); q.quadraticCurveTo(13, -13, 13, 0); q.closePath(); }, 2.6); shape(c, '#c9cede', (q) => poly(q, [[-4, -12], [0, -21], [4, -12]]), 2.2); }); break;
     }
   }
-  if (flash) c.filter = 'none';
 }
 
 /** Old Clankshell: a barn-sized armoured beetle. */
 export function drawClank(c: Ctx, e: Enemy, t: number) {
   const flip = e.st === 'flip' || e.st === 'ko', charge = e.st === 'charge', tell = e.st === 'tell';
+  if (e.fl > 6 && e.fl & 2) { flashed(c, 1, -130, -200, 290, 230, 0.55, (z) => drawClank(z, { ...e, fl: 0 }, t)); return; }
   c.save();
-  if (e.fl > 6 && e.fl & 2) c.filter = 'brightness(1.6)';
   if (tell) c.translate(Math.sin(t * 70) * 2.5, 0);
   if (flip) { c.translate(0, -96); c.scale(1, -1); c.rotate(Math.sin(t * 4) * 0.05); }
   const v = charge ? 30 : flip ? 16 : 7;
@@ -84,7 +83,7 @@ export function drawClank(c: Ctx, e: Enemy, t: number) {
   shape(c, '#6c4d94', blob([[42, -52], [68, -56], [84, -38], [80, -14], [58, -8], [42, -16]]), 3.4);
   shape(c, '#e9dfae', (q) => { q.moveTo(70, -52); q.quadraticCurveTo(84, -88, 110, -84); q.quadraticCurveTo(96, -72, 88, -44); q.closePath(); }, 3.2);
   if (flip) { for (const x of [60, 75]) { shape(c, '#fff', ell(x, -34, 7), 2.6); line(c, [[x - 4, -38], [x + 4, -30]], 2.6); line(c, [[x + 4, -38], [x - 4, -30]], 2.6); } }
-  else { c.save(); if (charge || tell) { c.shadowColor = '#ff4a3a'; c.shadowBlur = 14; } for (const x of [60, 75]) { shape(c, charge || tell ? '#ff6b4a' : '#ffe27a', ell(x, -34, 7, 6.4), 2.6); c.fillStyle = INK; c.beginPath(); c.arc(x + 2, -34, 2.6, 0, 7); c.fill(); } c.restore(); line(c, [[50, -45], [66, -39]], 4); line(c, [[70, -39], [84, -44]], 4); }
+  else { c.save(); if (charge || tell) halo(c, 67, -34, 40, '#ff4a3a', 0.9); for (const x of [60, 75]) { shape(c, charge || tell ? '#ff6b4a' : '#ffe27a', ell(x, -34, 7, 6.4), 2.6); c.fillStyle = INK; c.beginPath(); c.arc(x + 2, -34, 2.6, 0, 7); c.fill(); } c.restore(); line(c, [[50, -45], [66, -39]], 4); line(c, [[70, -39], [84, -44]], 4); }
   line(c, [[58, -18], [64, -21], [70, -17], [76, -21]], 3);
   const dome = (q: Ctx) => { q.moveTo(-66, -16); q.bezierCurveTo(-68, -112, 50, -116, 54, -18); q.quadraticCurveTo(-6, -4, -66, -16); q.closePath(); };
   shape(c, '#c4622d', dome, 4); c.save(); c.beginPath(); dome(c); c.clip();
@@ -101,8 +100,8 @@ export function dizzyStars(c: Ctx, x: number, y: number, t: number, rx = 42) { f
 
 export function drawBossFredo(c: Ctx, e: Enemy, t: number, vy: number) {
   const S = 1.72;
+  if (e.fl > 6 && e.fl & 2) { flashed(c, 1, -210, -260, 420, 330, 0.45, (z) => drawBossFredo(z, { ...e, fl: 0 }, t, vy)); return; }
   c.save();
-  if (e.fl > 6 && e.fl & 2) c.filter = 'brightness(1.5)';
   if (e.st === 'tell' || e.st === 'rage' || e.st === 'doom' || e.st === 'pinned') c.translate(Math.sin(t * 60) * 2, 0);
   const hovering = ['hover', 'rain', 'volley', 'call', 'rise'].includes(e.st) && e.ph === 2;
   if (hovering) { // flying lily throne
@@ -115,5 +114,5 @@ export function drawBossFredo(c: Ctx, e: Enemy, t: number, vy: number) {
   c.restore();
   if (e.st === 'dizzy') dizzyStars(c, 4, -178, t, 58);
   if (e.st === 'frozen') { c.globalAlpha = 0.55; shape(c, '#bdeeff', (q) => poly(q, [[-88, 4], [-94, -96], [-62, -168], [10, -186], [74, -160], [94, -84], [86, 4]]), 5, '#5fb4e0'); c.globalAlpha = 0.9; line(c, [[-70, -118], [-46, -150]], 8, '#fff'); line(c, [[-74, -92], [-66, -106]], 7, '#fff'); c.globalAlpha = 1; }
-  if (e.ph === 3 && !['frozen', 'ko', 'rage'].includes(e.st)) { c.save(); c.globalAlpha = 0.3 + Math.sin(t * 6) * 0.08; c.strokeStyle = '#e6b8ff'; c.lineWidth = 7; c.shadowColor = '#c77dff'; c.shadowBlur = 18; c.beginPath(); c.ellipse(0, -80, 104, 112, 0, 0, 7); c.stroke(); c.restore(); }
+  if (e.ph === 3 && !['frozen', 'ko', 'rage', 'pinned'].includes(e.st)) { const a = 0.3 + Math.sin(t * 6) * 0.08; halo(c, 0, -80, 210, '#a24dff', a); c.save(); c.strokeStyle = '#c77dff'; c.globalAlpha = a * 0.5; c.lineWidth = 17; c.beginPath(); c.ellipse(0, -80, 104, 112, 0, 0, 7); c.stroke(); c.globalAlpha = a; c.strokeStyle = '#f0d4ff'; c.lineWidth = 5; c.stroke(); c.restore(); }
 }

@@ -5,6 +5,8 @@ import { drawFredo, drawGoose, drawPenguin } from '../art/friends.ts';
 import { drawPet } from '../art/pets.ts';
 import { ell, line, poly, rr, shape, star, type Anim, type Ctx } from '../art/draw.ts';
 import { drawBackground } from './background.ts';
+import { R } from '../art/sprites.ts';
+import { iris, lighting, skyLife, weather, type Light } from './ambient.ts';
 import { Fx } from './fx.ts';
 import { drawDeco, drawPearl } from './props.ts';
 import { THEMES, hash } from './theme.ts';
@@ -30,15 +32,19 @@ export class Stage {
     if (k === 'pearls') { this.pearls = true; this.onSfx('crystal'); } if (k === 'dim') this.onSfx('croak'); if (k === 'transform') { this.transform = 0; this.want.fredo!.evil = false; this.onSfx('ooze'); } if (k === 'cages') { this.fx.bump(18); this.onSfx('gate'); this.onSfx('slam'); } if (k === 'confetti') this.onSfx('arenaclear');
   }
   /** Where the ground line sits, as a fraction of the screen. Raised when a dialogue box covers the bottom. */
-  floor = 0.7;
+  floor = 0.7; private opened = 0;
   draw(c: Ctx, vw: number, vh: number, dt: number, t: number) {
     this.lineT += dt; this.fx.update(dt); this.bolt = Math.max(0, this.bolt - dt * 1.6);
     const l = this.sc.lines[this.line], U = Math.min(vh / 640, vw / 860), floor = vh * this.floor, W = vw, px = (x: number) => (W * x) / 100;
     this.dim += ((l?.fx === 'dim' || (this.transform >= 0 && this.transform < 4.4) ? 1 : 0) - this.dim) * Math.min(1, dt * 3);
-    c.save(); if (this.fx.shake > 0.3) c.translate((Math.random() - 0.5) * this.fx.shake, (Math.random() - 0.5) * this.fx.shake);
-    drawBackground(c, this.sc.theme, 260 + t * 5, 0, vw, vh, vh); this.ground(c, floor, vw, vh);
+    R.scale = c.getTransform().a; c.save(); if (this.fx.shake > 0.3) c.translate((Math.random() - 0.5) * this.fx.shake, (Math.random() - 0.5) * this.fx.shake);
+    drawBackground(c, this.sc.theme, 260 + t * 5, 0, vw, vh, vh, 1, t); skyLife(c, this.sc.theme, vw, vh, t, 260, this.fx.calm); this.ground(c, floor, vw, vh);
     if (this.bolt > 0) for (const x of [0.2, 0.72]) { c.globalAlpha = this.bolt; let X = W * x, Y = 0; const pts: [number, number][] = [[X, Y]]; while (Y < floor * 0.7) { X += (hash(Y, x * 100) - 0.5) * 90; Y += 42; pts.push([X, Y]); } line(c, pts, 11, '#c9a8ff'); line(c, pts, 4, '#fff'); c.globalAlpha = 1; }
     this.prop(c, floor, U, px, t);
+    // gloomy scenes are lit by their lamps and by whoever is talking
+    { const L: Light[] = []; for (const k in this.a) { const a = this.a[k as Cast]!; L.push({ x: px(a.x), y: floor - 60 * U - (a.y / 100) * vh, r: 330 * U * Math.max(1, a.s), col: '#ffffff', a: l?.who === k ? 0.95 : 0.6 }); }
+      const th = this.sc.theme; if (th === 'castle') for (const x of [38, 96]) L.push({ x: px(x), y: floor - 140 * U, r: 340 * U, col: '#ffc48a', a: 1 }); if (th === 'marsh') L.push({ x: px(72) + 30 * U, y: floor - 90 * U, r: 340 * U, col: '#ffd9a0', a: 1 }); if (this.pearls) L.push({ x: px(40), y: floor - 100 * U, r: 420 * U, col: '#e4f8ff', a: 1 });
+      lighting(c, th, 0.9, vw, vh, L); }
     if (this.dim > 0.01) { c.fillStyle = `rgba(20,6,40,${this.dim * 0.62})`; c.fillRect(-40, -40, vw + 80, vh + 80); }
     // actors, back to front by size so the speaker is never covered
     const order = (['gooise', 'pengiu', 'cian', 'sarah', 'fredo', 'martin', 'cora', 'bowie'] as Cast[]).filter((k) => this.a[k]);
@@ -48,12 +54,12 @@ export class Stage {
       let evil = !!w.evil, mood = w.mood; if (k === 'fredo' && this.transform >= 0) evil = this.morph(c, a, px(a.x), floor, U, dt, t);
       if (this.transform >= 0 && this.transform < 2.6 && k === 'fredo') { mood = 'angry'; anim = 'roar'; }
       const S = BASE[k] * a.s * U * Math.min(1, vw / 900 + 0.18), y = floor + 26 * U - (a.y / 100) * vh; c.fillStyle = 'rgba(20,8,40,.28)'; if (!a.y) { c.beginPath(); c.ellipse(px(a.x), y, 32 * S, 6 * S, 0, 0, 7); c.fill(); }
-      c.save(); c.translate(px(a.x), y); c.scale(S, S); const pose = { t: t + a.x * 0.03, anim, mood, talk: speak, run: t * 11 }; if (w.caged) this.cage(c, false); c.save(); c.scale(f, 1);
+      c.save(); c.translate(px(a.x), y); const bob = speak ? Math.abs(Math.sin(t * 9)) * 0.022 : 0; c.scale(S * (1 - bob * 0.6), S * (1 + bob)); const pose = { t: t + a.x * 0.03, anim, mood, talk: speak, run: t * 11 }; if (w.caged) this.cage(c, false); c.save(); c.scale(f, 1);
       if (k === 'cian' || k === 'sarah') drawHero(c, k, pose); else if (k === 'fredo') drawFredo(c, { ...pose, evil }); else if (k === 'gooise') drawGoose(c, pose); else if (k === 'cora' || k === 'martin' || k === 'bowie') drawPet(c, k, pose); else drawPenguin(c, pose); c.restore(); if (w.caged) this.cage(c, true); c.restore();
     }
     if (l?.fx === 'confetti' || this.id === 'victory') { if (Math.random() < 0.6) this.fx.add('conf', Math.random() * vw, -10, { vy: 120, vx: (Math.random() - 0.5) * 60, r: 7, m: 4.5, g: 60, vr: 5, c: ['#ff8a1f', '#ffd34e', '#fff', '#3aa0e8', '#a583f0', '#f0466a'][Math.floor(Math.random() * 6)] }); if (Math.random() < 0.08) this.fx.add('feather', Math.random() * vw, -10, { vy: 60, r: 11, m: 5, g: 20 }); }
-    this.fx.draw(c); if (this.fx.flash > 0) { c.globalAlpha = Math.min(0.9, this.fx.flash); c.fillStyle = this.fx.flashCol; c.fillRect(-40, -40, vw + 80, vh + 80); c.globalAlpha = 1; }
-    c.restore();
+    weather(c, this.sc.theme, vw, vh, t, 260); this.fx.draw(c); if (this.fx.flash > 0) { c.globalAlpha = Math.min(0.9, this.fx.flash); c.fillStyle = this.fx.flashCol; c.fillRect(-40, -40, vw + 80, vh + 80); c.globalAlpha = 1; }
+    c.restore(); this.opened += dt; if (!this.fx.calm && this.id !== 'menu' && this.opened < 0.8) iris(c, vw / 2, floor - 60 * U, vw, vh, this.opened / 0.8);
   }
   /** Fredo's transformation: shaking, a pillar of pearl light, his shadow growing, then the reveal. */
   private morph(c: Ctx, a: Live, x: number, floor: number, U: number, dt: number, t: number): boolean {

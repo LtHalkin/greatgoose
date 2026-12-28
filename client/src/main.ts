@@ -2,7 +2,7 @@ import './styles.css';
 import { HEROES, MAX_HP, other, type GameEvent, type Hero } from '../../shared/types.ts';
 import { LEVEL_NAMES, getLevel } from '../../shared/levels/index.ts';
 import { ROOM_CODE, type RoomView, type ServerMsg } from '../../shared/protocol.ts';
-import { SCENES } from '../../shared/story.ts';
+import { PRE_SCENE, SCENES } from '../../shared/story.ts';
 import { bossOpen } from '../../shared/boss.ts';
 import { Audio } from './audio.ts';
 import { Game } from './game.ts';
@@ -11,10 +11,11 @@ import { Net } from './net.ts';
 import { Stage } from './render/stage.ts';
 import { View } from './render/view.ts';
 import { drawHero } from './art/heroes.ts';
+import { Pace } from './pace.ts';
 import type { Anim } from './art/draw.ts';
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
-const canvas = $<HTMLCanvasElement>('#game'), ctx = canvas.getContext('2d')!, ui = $('#ui'), hud = $('#hud'), pad = $('#pad'), toastEl = $('#toast'), netEl = $('#net');
+const canvas = $<HTMLCanvasElement>('#game'), ctx = canvas.getContext('2d')!, ui = $('#ui'), hud = $('#hud'), pad = $('#pad'), vig = $('#vig'), toastEl = $('#toast'), netEl = $('#net');
 // The Workers and DOM type libraries disagree about <select>, so describe only what is used.
 const levelSelect = () => document.querySelector('select[name=level]') as unknown as { value: string; querySelector(s: string): unknown } | null;
 const NAME: Record<string, string> = { cian: 'Cian', sarah: 'Sarah', fredo: 'Fredo', gooise: 'Gooise', pengiu: 'Pengiu', cora: 'Cora', martin: 'Martin', bowie: 'Bowie' };
@@ -33,7 +34,7 @@ const ABILITY = {
 
 class App {
   audio = new Audio(); input = new Input(pad); net: Net | null = null; room: RoomView | null = null; game: Game | null = null; view: View | null = null; stage: Stage = new Stage('menu');
-  local: 'menu' | 'join' = 'menu'; overlay: '' | 'settings' | 'help' | 'admin' = ''; joinErr = ''; busy = false; private key = ''; private t0 = performance.now(); private shown = { line: '', chars: 0 }; private portraits: HTMLCanvasElement[] = []; private hudKey = ''; private banner = 0; calm = matchMedia('(prefers-reduced-motion:reduce)').matches; private toastT = 0; private typeAcc = 0;
+  local: 'menu' | 'join' = 'menu'; overlay: '' | 'settings' | 'help' | 'admin' = ''; joinErr = ''; busy = false; private key = ''; private t0 = performance.now(); private shown = { line: '', chars: 0 }; private portraits: HTMLCanvasElement[] = []; private hudKey = ''; private hudLive = ''; private pace = new Pace(); private faces = 0; private banner = 0; calm = matchMedia('(prefers-reduced-motion:reduce)').matches; private toastT = 0; private typeAcc = 0;
   admin = false; private adminAvailable = false; private adminErr = '';
 
   constructor() {
@@ -106,19 +107,21 @@ class App {
     if (m.r.stage === 'scene' && m.r.scene) { if (this.stage.id !== m.r.scene.id) { this.stage = this.newStage(m.r.scene.id); } this.stage.setLine(m.r.scene.line); }
     if (m.r.stage === 'victory' && this.stage.id !== 'victory') { this.stage = this.newStage('victory'); store.set('last', null); }
     if (m.r.stage === 'lobby') { this.game = null; this.view = null; if (this.stage.id !== 'menu') this.stage = new Stage('menu'); store.set('last', JSON.stringify({ code: m.r.code, at: Date.now() })); }
-    if (m.r.stage === 'level') { this.ensureGame(); if (was && was.stage !== 'level' && this.game && this.game.epoch < 0) this.showBanner(); }
+    if (m.r.stage === 'level') { this.ensureGame(); if (this.view && was && was.stage !== 'level') this.view.opened = 0; if (was && was.stage !== 'level' && this.game && this.game.epoch < 0) this.showBanner(); }
     if (m.r.paused && !was?.paused) toastEl.classList.remove('show');
     if (m.r.stage === 'gameover' && was?.stage !== 'gameover') this.audio.play('gameover');
     if (was?.stage === 'lobby' && m.r.stage === 'lobby') { const a = was.seats[m.r.you ? 0 : 1], b = m.r.seats[m.r.you ? 0 : 1]; if (!a?.online && b?.online) { this.audio.play('ready'); this.toast('Your partner is here!'); } if (b?.ready && !a?.ready) this.audio.play('ready'); }
     if (this.game) this.game.running = m.r.stage === 'level' && !m.r.paused;
     this.render();
   }
+  /** The next level, painted bit by bit while its opening scene plays. */
+  private soon: View | null = null; private soonT = 0;
   private newStage(id: string) { const s = new Stage(id); s.onSfx = (k) => this.audio.play(k); s.fx.calm = this.calm; return s; }
   private ensureGame() {
     const r = this.room, me = this.me; if (!r || !me || !this.net || !['level', 'results', 'gameover', 'scene'].includes(r.stage)) return;
     if (r.stage === 'scene' && !this.game) return;
     if (this.game && this.game.level === r.level && this.game.me === me) return;
-    this.game = new Game(r.level, me, this.net, () => this.input.sample()); this.game.seat = r.you; this.view = new View(getLevel(r.level), Math.min(2, devicePixelRatio || 1) > 1.4 ? 1.5 : 1); this.game.onEvent = (e) => this.event(e); this.game.onFull = () => {}; this.game.running = r.stage === 'level' && !r.paused; this.hudKey = '';
+    this.game = new Game(r.level, me, this.net, () => this.input.sample()); this.game.seat = r.you; this.view = this.soon?.l.id === r.level ? this.soon : new View(getLevel(r.level)); this.soon = null; this.game.onEvent = (e) => this.event(e); this.game.onFull = () => {}; this.game.running = r.stage === 'level' && !r.paused; this.hudKey = '';
   }
   private showBanner() { this.banner = performance.now(); if (isTouch() && innerHeight > innerWidth) this.toast('Turn your phone sideways for a bigger view.'); }
 
@@ -217,11 +220,18 @@ class App {
     const g = this.game, r = this.room; if (!g || !r) return; const s = g.world.s, l = g.world.level, boss = s.e[s.m.boss];
     const tip = boss ? this.bossTip(boss.k, boss.ph ?? 1, boss.st, bossOpen(boss), g.me, g.world.solo(g.me)) : '';
     const mine = s.p[g.me], flyOn = !!mine.fly, godOn = !!mine.god;
-    const k = [s.p.cian.hp, s.p.sarah.hp, !!s.p.cian.dead, !!s.p.sarah.dead, s.m.lives, s.m.score, s.p.cian.coins + s.p.sarah.coins, s.m.golden, l.id, boss?.hp, tip, flyOn, godOn, r.admin, s.p.cian.out, s.p.sarah.out, performance.now() - this.banner < 3700].join();
-    if (k === this.hudKey) return; const before = this.hudKey.split(','); this.hudKey = k;
+    const k = [s.p.cian.hp, s.p.sarah.hp, !!s.p.cian.dead, !!s.p.sarah.dead, s.m.lives, s.m.golden, l.id, !!boss, tip, flyOn, godOn, r.admin, s.p.cian.out, s.p.sarah.out, performance.now() - this.banner < 3700].join();
+    vig.classList.toggle('low', mine.hp === 1 && !mine.dead && !godOn && !s.m.done);
+    const live = [s.m.score, s.p.cian.coins + s.p.sarah.coins, boss?.hp].join(); if (k === this.hudKey && live !== this.hudLive) { this.hudLive = live; this.hudNumbers(); } if (k === this.hudKey) return; this.hudLive = live; const before = this.hudKey.split(','); this.hudKey = k;
     const pl = (h: Hero, i: number) => { const p = s.p[h]; if (p.out) return '<div></div>'; return `<div class="pl ${h} ${p.dead ? 'down' : ''}"><canvas data-hero="${h}" data-anim="face"></canvas><div><div class="nm">${NAME[h]}${h === g.me ? ' (you)' : ''}</div><div class="hearts" role="img" aria-label="${p.hp} of ${MAX_HP} hearts">${Array.from({ length: MAX_HP }, (_, n) => `<span class="${n < p.hp ? '' : 'off'} ${n === p.hp && Number(before[i]) > p.hp ? 'lost' : ''}">${svg.heart}</span>`).join('')}</div></div></div>`; };
-    hud.innerHTML = `${pl('cian', 0)}<div class="mid"><span title="Lives">${svg.life}${s.m.lives}</span><span>Score ${s.m.score.toLocaleString('en')}</span><span title="Coins">${svg.coin}${s.p.cian.coins + s.p.sarah.coins}</span><span title="Golden feathers">${svg.feather}${s.m.golden}/3</span><span class="lv">Level ${l.id}: ${l.name}</span></div>${pl('sarah', 1)}${r.admin ? `<div class="powers"><button data-do="fly" aria-pressed="${flyOn}">Fly${isTouch() ? '' : ' <kbd>F</kbd>'}</button><button data-do="god" aria-pressed="${godOn}">Infinite health${isTouch() ? '' : ' <kbd>G</kbd>'}</button><button data-do="skip-level">Skip level${isTouch() ? '' : ' <kbd>N</kbd>'}</button></div>` : ''}<button id="pause-btn" aria-label="Pause">${svg.pause}</button>${boss ? `<div class="boss"><b>${boss.k === 'fredo' ? 'Fredo, the Toad King' : 'Old Clankshell'}</b><div class="bar"><i style="transform:scaleX(${Math.max(0, boss.hp / boss.mx!)})"></i>${boss.k === 'fredo' ? '<u style="left:33.3%"></u><u style="left:66.6%"></u>' : ''}</div>${tip ? `<span class="tip">${tip}</span>` : ''}</div>` : ''}${performance.now() - this.banner < 3700 ? `<div class="banner"><h2>${l.name}</h2><p>${l.tagline}</p></div>` : ''}`;
+    hud.innerHTML = `${pl('cian', 0)}<div class="mid"><span title="Lives">${svg.life}${s.m.lives}</span><span>Score <i class="n" id="n-score">${s.m.score.toLocaleString('en')}</i></span><span title="Coins">${svg.coin}<i class="n" id="n-coins">${s.p.cian.coins + s.p.sarah.coins}</i></span><span title="Golden feathers">${svg.feather}${s.m.golden}/3</span><span class="lv">Level ${l.id}: ${l.name}</span></div>${pl('sarah', 1)}${r.admin ? `<div class="powers"><button data-do="fly" aria-pressed="${flyOn}">Fly${isTouch() ? '' : ' <kbd>F</kbd>'}</button><button data-do="god" aria-pressed="${godOn}">Infinite health${isTouch() ? '' : ' <kbd>G</kbd>'}</button><button data-do="skip-level">Skip level${isTouch() ? '' : ' <kbd>N</kbd>'}</button></div>` : ''}<button id="pause-btn" aria-label="Pause">${svg.pause}</button>${boss ? `<div class="boss"><b>${boss.k === 'fredo' ? 'Fredo, the Toad King' : 'Old Clankshell'}</b><div class="bar"><i style="transform:scaleX(${Math.max(0, boss.hp / boss.mx!)})"></i>${boss.k === 'fredo' ? '<u style="left:33.3%"></u><u style="left:66.6%"></u>' : ''}</div>${tip ? `<span class="tip">${tip}</span>` : ''}</div>` : ''}${performance.now() - this.banner < 3700 ? `<div class="banner"><h2>${l.name}</h2><p>${l.tagline}</p></div>` : ''}`;
     hud.querySelector('#pause-btn')!.addEventListener('click', () => this.togglePause()); this.portraits = [...document.querySelectorAll<HTMLCanvasElement>('canvas[data-hero]')];
+  }
+  /** Score, coins and the boss's health change constantly, so they are updated without rebuilding the display. */
+  private hudNumbers() {
+    const s = this.game!.world.s, b = s.e[s.m.boss], put = (id: string, v: string) => { const e = document.getElementById(id); if (!e || e.textContent === v) return; e.textContent = v; if (!this.calm) e.animate([{ transform: 'scale(1.35)', color: '#ffd34e' }, { transform: 'scale(1)' }], { duration: 220, easing: 'ease-out' }); };
+    put('n-score', s.m.score.toLocaleString('en')); put('n-coins', String(s.p.cian.coins + s.p.sarah.coins));
+    const bar = hud.querySelector<HTMLElement>('.bar i'); if (bar && b) bar.style.transform = `scaleX(${Math.max(0, b.hp / b.mx!)})`;
   }
   private bossTip(k: string, ph: number, st: string, open: boolean, me: Hero, solo: boolean) {
     if (['ko', 'rage', 'fall', 'intro', 'rise'].includes(st)) return ''; if (st === 'doom') return 'Oh no...'; if (st === 'pinned') return 'Martin, Cora and Bowie have him! Finish it!'; if (open) return 'He is dazed. Hit him with everything!'; if (solo) return 'You are on your own, so every hit counts. Fly up and get him!';
@@ -233,14 +243,16 @@ class App {
   private music(): string { const r = this.room; if (!r || r.stage === 'lobby') return 'menu'; if (r.stage === 'scene') return SCENES[r.scene!.id].music; if (r.stage === 'victory' || r.stage === 'results') return 'victory'; const g = this.game; if (!g) return 'menu'; const s = g.world.s; if (s.m.boss || s.m.arena || s.m.ooze > 0) return 'boss'; const t = getLevel(r.level).zones[0].theme; return t === 'throne' ? 'castle' : t; }
   private loop(now: number) {
     const dt = Math.min(0.1, Math.max(0, (now - this.t0) / 1000)); this.t0 = now; const t = now / 1000;
-    const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight; if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
+    if (!document.hidden) this.pace.frame(now); const dpr = Math.min(2, devicePixelRatio || 1) * this.pace.res, W = innerWidth, H = innerHeight; if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
     let vh = H < 520 ? 540 : 640, vw = (vh * W) / H; if (vw < 640) { vw = 640; vh = (vw * H) / W; } if (vw > 1500) { vw = 1500; vh = (vw * H) / W; }
     ctx.setTransform(canvas.width / vw, 0, 0, canvas.height / vh, 0, 0); this.audio.setTrack(this.music());
     const r = this.room, world = r && ['level', 'results', 'gameover'].includes(r.stage) && this.game && this.view && this.game.epoch >= 0;
     if (world) { const g = this.game!, v = this.view!; g.frame(dt); v.vw = vw; v.vh = vh; v.draw(ctx, g, dt, t, !g.running); if (r!.stage === 'level') this.drawHud(); }
     else { this.stage.fx.calm = this.calm; this.stage.floor = r?.stage === 'scene' ? (H < 520 ? 0.56 : 0.66) : r?.stage === 'victory' ? 0.62 : 0.7; this.stage.draw(ctx, vw, vh, dt, t); }
+    if (r?.stage === 'scene' && r.scene?.id === PRE_SCENE[r.level]) { if (this.soon?.l.id !== r.level) { this.soon = new View(getLevel(r.level)); this.soonT = t + 0.8; } if (t > this.soonT) this.soonT = this.soon!.prepare(canvas.width / vw, vw, vh) ? t + 0.07 : Infinity; }
     if (r?.stage === 'scene' && r.scene && !this.overlay) this.type(dt, r.scene);
-    for (const c of this.portraits) this.portrait(c, t);
+    if (r?.stage !== 'level') vig.classList.remove('low');
+    if (++this.faces % (world ? 4 : 1) === 0 || this.portraits.some((c) => !c.dataset.on)) for (const c of this.portraits) { this.portrait(c, t); c.dataset.on = '1'; }
     requestAnimationFrame((n) => this.loop(n));
   }
   private type(dt: number, s: NonNullable<RoomView['scene']>) { const l = SCENES[s.id].lines[s.line], k = s.id + s.line; if (!l) return; if (this.shown.line !== k) { this.shown = { line: k, chars: 0 }; this.typeAcc = 0; } if (this.shown.chars >= l.text.length) return; this.shown.chars = Math.min(l.text.length, this.shown.chars + dt * 38); this.typeAcc += dt; if (this.typeAcc > 0.075) { this.typeAcc = 0; this.audio.blip(l.who === 'fredo' && this.evilNow(s.id, s.line) ? 'evil' : l.who); } this.paintLine(); }

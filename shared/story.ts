@@ -96,7 +96,7 @@ export const SCENES: Record<string, Scene> = {
     theme: 'castle', night: true, music: 'castle',
     cast: { cian: { x: 38, mood: 'neutral' }, sarah: { x: 56, f: -1, mood: 'neutral' } },
     lines: [
-      { who: 'cian', text: 'We trusted him. I gave him half my sandwich, Sarah. The GOOD half.', mood: 'sad' },
+      { who: 'cian', text: 'We trusted him. I gave him half of my chicken wrap, Sarah. The GOOD half.', mood: 'sad' },
       { who: 'sarah', text: 'Then let us go and get it back. And our friends. In that order of loudness.', mood: 'angry', set: { cian: { mood: 'neutral' } } },
       { who: 'cian', text: 'Quick question. Did you feed Martin, Cora and Bowie before we left?', mood: 'nervous', set: { sarah: { mood: 'surprised' } } },
       { who: 'sarah', text: 'I thought YOU fed them.', mood: 'surprised' },

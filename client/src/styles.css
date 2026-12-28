@@ -6,6 +6,11 @@
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#8fd8ec;color:var(--ink);font:500 1.0625rem/1.4 Fredoka,system-ui,sans-serif;touch-action:manipulation}
 [hidden]{display:none!important}
 #game{position:fixed;inset:0;width:100%;height:100%;display:block}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 58%,rgba(43,20,70,.34) 100%)}
+#vig::after{content:'';position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 52%,rgba(232,40,72,.62) 100%);transition:opacity .3s}
+#vig.low::after{opacity:.75;animation:low 1s ease-in-out infinite alternate}
+@keyframes low{to{opacity:.35}}
+@media (prefers-reduced-motion:reduce){#vig.low::after{animation:none;opacity:.5}}
 #ui{position:fixed;inset:0;overflow:auto;display:grid;padding:calc(1.2rem + var(--sat)) calc(1.4rem + var(--sar)) calc(1.2rem + var(--sab)) calc(1.4rem + var(--sal))}
 #ui:empty,#ui.pass{pointer-events:none}#ui.pass>*{pointer-events:auto}
 h1,h2,h3,p{margin:0}h1,h2,.big{font-family:Bagel,Fredoka,sans-serif;font-weight:400;line-height:1}
@@ -75,6 +80,7 @@ button.go:enabled{background:var(--beak)}button.yes:enabled{background:#8fdc6b}b
 .pl .nm{font:400 1.12rem/1.1 Bagel,sans-serif;color:var(--paper);-webkit-text-stroke:.26em var(--ink);paint-order:stroke fill}
 .hearts{display:flex;gap:1px}.pl.sarah .hearts{justify-content:flex-end}.hearts svg{width:1.6rem;height:1.45rem}
 .hearts .off path{fill:#6d5a7d}.hearts .lost{animation:lost .4s}@keyframes lost{30%{transform:scale(1.7)}}
+.n{font-style:normal;display:inline-block}
 .mid{display:flex;gap:.35rem .95rem;background:var(--ink);color:var(--paper);border-radius:0 0 18px 18px;margin-top:calc(-.7rem - var(--sat));padding:calc(.35rem + var(--sat)) 1.1rem .5rem;font-weight:600;align-items:center;justify-self:center;align-self:start;flex-wrap:wrap;justify-content:center;max-width:27rem}
 .mid span{display:inline-flex;gap:.32rem;align-items:center;font-variant-numeric:tabular-nums}.mid svg{width:1.25rem;height:1.25rem}.mid .lv{flex-basis:100%;justify-content:center;font-size:.95rem;color:#ddd0ea}
 #pause-btn{pointer-events:auto;position:fixed;right:calc(.9rem + var(--sar));top:calc(5.2rem + var(--sat));width:2.9rem;height:2.9rem;padding:0;border-radius:14px;display:grid;place-items:center;box-shadow:0 3px 0 var(--ink)}

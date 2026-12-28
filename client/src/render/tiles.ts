@@ -2,29 +2,35 @@ import { T_PLAT, T_SOLID, T_SPIKE, TILE, type LevelDef, type ThemeName } from '.
 import { INK, poly, type Ctx } from '../art/draw.ts';
 import { THEMES, hash, type Theme } from './theme.ts';
 
-const CH = 12; // chunk size in tiles
+const CH = 8, PAD = 14; // chunk size in tiles, and room around it for grass that hangs over the edge
 /** Level terrain is painted once into chunk canvases, then blitted. */
 export class TileLayer {
   private chunks = new Map<number, HTMLCanvasElement | null>();
   l: LevelDef; res: number;
-  constructor(l: LevelDef, res: number) { this.l = l; this.res = res; }
+  constructor(l: LevelDef) { this.l = l; this.res = 0; }
+  private lastX = 0;
   theme(tx: number): ThemeName { let t = this.l.zones[0].theme; for (const z of this.l.zones) if (tx * TILE >= z.x) t = z.theme; return t; }
   private at(x: number, y: number) { const l = this.l; if (x < 0 || x >= l.w) return T_SOLID; if (y >= l.h) return l.grid[(l.h - 1) * l.w + x] === T_SOLID ? T_SOLID : 0; if (y < 0) return l.grid[x] === T_SOLID ? T_SOLID : 0; return l.grid[y * l.w + x]; }
+  private span(x0: number, y0: number, vw: number, vh: number) { const s = CH * TILE; return { i0: Math.max(0, Math.floor(x0 / s)), i1: Math.min(Math.ceil(this.l.w / CH) - 1, Math.floor((x0 + vw) / s)), j0: Math.max(0, Math.floor(y0 / s)), j1: Math.min(Math.ceil((this.l.h + 18) / CH) - 1, Math.floor((y0 + vh) / s)) }; }
+  private get(i: number, j: number) { const k = j * 1000 + i; let q = this.chunks.get(k); if (q === undefined) { q = this.paint(i * CH, j * CH); this.chunks.set(k, q); } return q; }
+  private scale(sc: number) { const res = Math.min(2, sc); if (Math.abs(res - this.res) > 0.001) { this.res = res; this.chunks.clear(); } }
+  /** Paints one missing chunk around a view. Returns false once there is nothing left to do. */
+  prepare(sc: number, x0: number, y0: number, vw: number, vh: number) { this.scale(sc); const v = this.span(x0, y0, vw, vh); for (let j = v.j0; j <= v.j1; j++) for (let i = v.i0; i <= v.i1; i++) if (!this.chunks.has(j * 1000 + i)) { this.get(i, j); return true; } return false; }
   draw(c: Ctx, x0: number, y0: number, vw: number, vh: number) {
-    const s = CH * TILE;
-    for (let j = Math.max(0, Math.floor(y0 / s)); j * s < y0 + vh && j * CH < this.l.h + 18; j++) for (let i = Math.max(0, Math.floor(x0 / s)); i * s < x0 + vw && i * CH < this.l.w; i++) {
-      const k = j * 1000 + i;
-      let q = this.chunks.get(k);
-      if (q === undefined) { q = this.paint(i * CH, j * CH); this.chunks.set(k, q); }
-      if (q) c.drawImage(q, i * s - TILE, j * s - TILE, s + TILE * 2, s + TILE * 2);
-    }
+    const m = c.getTransform(), sc = m.a, s = CH * TILE; this.scale(sc); const v = this.span(x0, y0, vw, vh), exact = this.res === sc;
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+    for (let j = v.j0; j <= v.j1; j++) for (let i = v.i0; i <= v.i1; i++) { const q = this.get(i, j); if (!q) continue; const X = Math.round((i * s - PAD) * sc + m.e), Y = Math.round((j * s - PAD) * sc + m.f); if (exact) c.drawImage(q, X, Y); else c.drawImage(q, X, Y, (q.width / this.res) * sc, (q.height / this.res) * sc); }
+    c.restore();
+    // get the next piece ready before it is on screen, one per frame, and forget pieces that are far behind
+    const ahead = x0 - this.lastX; this.lastX = x0; const dir = ahead < 0 ? -1 : 1; this.prepare(sc, x0 + dir * s * 0.8, y0 - s * 0.4, vw, vh + s * 0.8);
+    if (this.chunks.size > 60) for (const k of this.chunks.keys()) { const i = k % 1000, j = Math.floor(k / 1000); if (i < v.i0 - 3 || i > v.i1 + 3 || j < v.j0 - 2 || j > v.j1 + 2) this.chunks.delete(k); }
   }
   private paint(cx: number, cy: number) {
     let any = false;
     for (let y = cy; y < cy + CH; y++) for (let x = cx; x < cx + CH; x++) if (x < this.l.w && y < this.l.h + 18 && this.at(x, y)) any = true;
     if (!any) return null;
-    const k = document.createElement('canvas'); k.width = k.height = (CH + 2) * TILE * this.res;
-    const c = k.getContext('2d')!; c.scale(this.res, this.res); c.translate((1 - cx) * TILE, (1 - cy) * TILE);
+    const k = document.createElement('canvas'); k.width = k.height = Math.ceil((CH * TILE + PAD * 2) * this.res);
+    const c = k.getContext('2d')!; c.scale(this.res, this.res); c.translate(PAD - cx * TILE, PAD - cy * TILE);
     const each = (f: (x: number, y: number, t: number, T: Theme) => void) => { for (let y = cy; y < cy + CH; y++) for (let x = cx; x < cx + CH; x++) if (x < this.l.w && y < this.l.h + 18) { const t = this.at(x, y); if (t) f(x, y, t, THEMES[this.theme(x)]); } };
     const S = (x: number, y: number) => this.at(x, y) === T_SOLID;
     each((x, y, t, T) => { if (t === T_SOLID) this.body(c, x, y, T, S); else if (t === T_SPIKE) this.spike(c, x, y); });

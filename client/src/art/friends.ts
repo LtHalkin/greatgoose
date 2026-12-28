@@ -1,3 +1,4 @@
+import { halo } from './sprites.ts';
 import { INK, at, blob, clamp, curve, ell, eye, lerp, limb, line, poly, rr, shape, star, type Ctx, type Pose } from './draw.ts';
 
 const ORANGE = '#ff8a1f', ORANGE_D = '#e06a08';
@@ -156,7 +157,7 @@ export function drawFredo(c: Ctx, p: Pose & { evil?: boolean; armour?: number; t
     if (p.anim === 'dizzy' || p.anim === 'ko') {
       shape(c, '#fff', ell(x, ey, 9, 9), 2.4); c.beginPath(); for (let i = 0; i < 26; i++) { const a = i * 0.55 + t * 7, r = i * 0.29; const X = x + Math.cos(a) * r, Y = ey + Math.sin(a) * r; i ? c.lineTo(X, Y) : c.moveTo(X, Y); } c.lineWidth = 1.9; c.strokeStyle = INK; c.stroke();
     } else if (ev) {
-      c.save(); c.shadowColor = '#ffdf3a'; c.shadowBlur = 16;
+      c.save(); halo(c, x, ey, 25, '#ffb52a', 0.8);
       const g = c.createRadialGradient(x + 1, ey, 1, x, ey, 10); g.addColorStop(0, '#fff7a8'); g.addColorStop(0.55, '#ffd21f'); g.addColorStop(1, '#ff6a1a');
       shape(c, g, ell(x, ey, 9.4, 9.4), 2.4); c.restore();
       c.fillStyle = '#250b1c'; c.beginPath(); c.ellipse(x + l + 0.8, ey, 2.4, 7, 0, 0, 7); c.fill();
@@ -192,7 +193,7 @@ export function drawFredo(c: Ctx, p: Pose & { evil?: boolean; armour?: number; t
     at(c, 1, -28, -0.05, 0.95, 0.95, () => {
       shape(c, '#ffc52e', (q) => poly(q, [[-17, 4], [-22, -17], [-11, -7], [0, -25], [11, -7], [22, -17], [17, 4]]), 3);
       c.fillStyle = '#d98a12'; c.fillRect(-16, -1, 32, 4);
-      for (const [x, y, r] of [[-22, -18, 3.6], [0, -26, 5], [22, -18, 3.6]]) { c.save(); c.shadowColor = '#bfeaff'; c.shadowBlur = 12; shape(c, '#e4f8ff', ell(x, y, r), 2); c.restore(); }
+      for (const [x, y, r] of [[-22, -18, 3.6], [0, -26, 5], [22, -18, 3.6]]) { halo(c, x, y, r * 4, '#8fd6ff', 0.75); shape(c, '#e4f8ff', ell(x, y, r), 2); }
     });
   } else { // straw hat, set at a jaunty angle
     at(c, -1, -30, -0.16, 0.86, 0.86, () => {

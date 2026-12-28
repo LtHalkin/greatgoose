@@ -42,7 +42,8 @@ client/              Frontend
   src/game.ts          Prediction and smoothing
   src/net.ts           WebSocket with automatic reconnect
   src/art/             Characters, enemies, bosses
-  src/render/          Backgrounds, tiles, particles, cutscene stage
+  src/render/          Backgrounds, tiles, lighting, weather, particles, cutscene stage
+  src/pace.ts          Lowers sharpness and effects when a device is too slow
   src/audio.ts         Music and sound effects
   src/input.ts         Keyboard and touch buttons
 shared/              Used by both sides
