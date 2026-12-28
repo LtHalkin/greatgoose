@@ -45,7 +45,7 @@ export class View {
     for (const z of l.zones.slice(1)) { const d = (mid - z.x) / 380; if (d > -1 && d < 0) drawBackground(c, z.theme, cx, cy, vw, vh, l.h * TILE, 1 + d); }
     c.save(); c.translate(-cx, -cy);
     if (l.ooze) this.interior(c, l.ooze.x0, l.ooze.x1, cy, vh, time);
-    for (const d of l.decos) if (vis(d.x, 220) && !d.k.startsWith('cage')) drawDeco(c, d.k, d.x, d.y, d.s ?? 1, time, T(d.x));
+    for (const d of l.decos) if (vis(d.x, 280) && !d.k.startsWith('cage')) drawDeco(c, d.k, d.x, d.y, d.s ?? 1, time, T(d.x));
     if (l.exit.kind !== 'none' && vis(l.exit.x)) drawExit(c, l.exit.kind, l.exit.x, l.exit.y, time, s.m.done > 0);
     this.tiles.draw(c, cx, cy, vw, vh);
     for (const m of l.movers) { const pl = g.world.plats.find((p) => p.id === m.id); if (pl && vis(pl.x, 300)) { if (m.dx) { c.globalAlpha = 0.3; line(c, [[m.x + m.w / 2, m.y + 9], [m.x + m.dx + m.w / 2, m.y + m.dy + 9]], 3, '#fff'); c.globalAlpha = 1; } drawMover(c, pl.px + (pl.x - pl.px) * g.alpha, pl.py + (pl.y - pl.py) * g.alpha, m.w, T(m.x), !m.ch || g.world.on(m.ch), time); } }

@@ -3,14 +3,14 @@ import { TILE } from '../types.ts';
 import { Builder } from './builder.ts';
 
 function level1(): LevelDef {
-  const b = new Builder({ id: 1, name: 'Puddlewick Meadow', tagline: 'A lovely day for a picnic', w: 188, h: 16, liquid: 13.6, zones: [[0, 'meadow']] });
+  const b = new Builder({ id: 1, name: 'Puddlewick Meadow', tagline: 'A lovely day for a coffee', w: 188, h: 16, liquid: 13.6, zones: [[0, 'meadow']] });
   b.ground(0, 22, 12).start(3, 12)
-    .deco('picnic', 7.5, 12).deco('sign', 1, 12)
+    .deco('cafe', 7.5, 12, 1.7).deco('cafetable', 7.5, 12).deco('sign', 1, 12)
     .npc('gooise', 6, 12, 'HONK! The pond is nearly empty and I have only had four baths today.', 'sad')
     .npc('pengiu', 9, 12, 'Find the Moon Pearls, fill the pond. Then we finish the sandwiches. Probably.', 'happy')
     .npc('fredo', 13, 12, 'Ribbit-hello! {MOVE} to run, {JUMP} to jump. Hold it to jump higher!', 'happy')
     .block(17, 11, 2, 1).block(19, 10, 3, 2).coins(14, 10, 3).coins(19, 8, 3)
-    .decos('flower', 12, [2, 5, 11, 15]).deco('tree', 11, 12, 1.1).deco('tree', 0, 12, 0.9);
+    .decos('flower', 12, [2, 5, 11, 15]).deco('tree', 15, 12, 1.1).deco('tree', 0, 12, 0.9);
   b.coins(23, 9, 3, 1);
   b.ground(26, 58, 12)
     .npc('fredo', 28, 12, 'Mudlings! Bop them with {ATTACK}. Cian swings an oar, Sarah fires stars. Or just jump on their heads!', 'happy')
@@ -106,7 +106,7 @@ function level3(): LevelDef {
     .block(60, 11, 7, 4).carve(60, 13, 6, 2).secret(60, 13, 6, 2).power('golden', 64, 13).coins(61, 14, 2).enemy('wisp', 64, 8)
     .checkpoint(70, 15)
     .npc('fredo', 74, 15, 'This crown? It is a soup bowl. With spikes. For, um, very aggressive soup.', 'nervous')
-    .npc('sign', 78, 15, 'WANTED: one goose, one penguin. Must fit in cage. Ask for Fr- (the rest has been licked off)')
+    .npc('sign', 78, 15, 'WANTED: one goose, one penguin, one Christian. Must fit in cage. Ask for Fr- (the rest has been licked off)')
     .crystal(82, 9, 'm1', 150).plate(85, 15, 'm2').gate(89, 12, 3, ['m1', 'm2'], true).coins(90, 13, 3)
     .decos('reed', 15, [50, 56, 69, 80, 87, 92]).deco('deadtree', 68, 15, 1.2).decos('lantern', 15, [72, 91]).deco('poster', 76, 15);
   // Powered ferry: one holds the plate, the other rides across and switches it on for good.
